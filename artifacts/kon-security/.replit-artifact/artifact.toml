@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Kon Security"
+description = "Painel de segurança para configurar e acompanhar o bot Kon em servidores Discord, com filtros de links e golpes, palavras proibidas, limites de emojis, reincidência e ferramentas de moderação."
+version = "1.0.0"
+id = "artifacts/kon-security"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24164
+
+[services.development]
+run = "pnpm --filter @workspace/kon-security run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/kon-security", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/kon-security/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24164"
+BASE_PATH = "/"
