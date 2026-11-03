@@ -1,0 +1,146 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export type KonSecurityConfigData = {
+  enabled: boolean;
+  logChannelId: string | null;
+  moderatorRoleIds: string[];
+  exemptChannelIds: string[];
+  includeRelevantContentInLogs: boolean;
+  links: {
+    enabled: boolean;
+    authorizedRoleIds: string[];
+    trustedDomains: string[];
+  };
+  scams: {
+    enabled: boolean;
+    lowRiskAction: "monitor" | "log";
+    mediumRiskAction: "monitor" | "delete_warn" | "delete_timeout";
+    highRiskAction: "delete_warn" | "delete_timeout";
+    mediumTimeoutMinutes: number;
+    highTimeoutMinutes: number;
+  };
+  blockedWords: string[];
+  wordFilterEnabled: boolean;
+  emojiLimitEnabled: boolean;
+  maxEmojis: number;
+  progression: {
+    warningExpirationDays: number;
+    timeoutMinutes: number[];
+  };
+};
+
+export type KonWebGuildAccess = {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  owner: boolean;
+  canManage: boolean;
+};
+
+export const defaultKonSecurityConfig: KonSecurityConfigData = {
+  enabled: true,
+  logChannelId: null,
+  moderatorRoleIds: [],
+  exemptChannelIds: [],
+  includeRelevantContentInLogs: false,
+  links: {
+    enabled: true,
+    authorizedRoleIds: [],
+    trustedDomains: [],
+  },
+  scams: {
+    enabled: true,
+    lowRiskAction: "monitor",
+    mediumRiskAction: "delete_warn",
+    highRiskAction: "delete_timeout",
+    mediumTimeoutMinutes: 10,
+    highTimeoutMinutes: 60,
+  },
+  blockedWords: [],
+  wordFilterEnabled: false,
+  emojiLimitEnabled: false,
+  maxEmojis: 5,
+  progression: {
+    warningExpirationDays: 30,
+    timeoutMinutes: [0, 5, 15, 60, 240],
+  },
+};
+
+export const konGuildSettingsTable = pgTable("kon_guild_settings", {
+  guildId: text("guild_id").primaryKey(),
+  config: jsonb("config").$type<KonSecurityConfigData>().notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const konWebSessionsTable = pgTable(
+  "kon_web_sessions",
+  {
+    sessionId: text("session_id").primaryKey(),
+    userId: text("user_id").notNull(),
+    username: text("username").notNull(),
+    avatarUrl: text("avatar_url"),
+    guilds: jsonb("guilds").$type<KonWebGuildAccess[]>().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("kon_web_sessions_expires_idx").on(table.expiresAt)],
+);
+
+export const konIncidentsTable = pgTable(
+  "kon_incidents",
+  {
+    id: serial("id").primaryKey(),
+    guildId: text("guild_id").notNull(),
+    userId: text("user_id").notNull(),
+    rule: text("rule").notNull(),
+    action: text("action").notNull(),
+    severity: text("severity").notNull(),
+    summary: text("summary").notNull(),
+    messageId: text("message_id"),
+    channelId: text("channel_id"),
+    moderatorId: text("moderator_id"),
+    isWarning: boolean("is_warning").notNull().default(false),
+    clearedAt: timestamp("cleared_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    contentExcerpt: text("content_excerpt"),
+  },
+  (table) => [
+    index("kon_incidents_guild_created_idx").on(
+      table.guildId,
+      table.createdAt,
+    ),
+    index("kon_incidents_user_rule_created_idx").on(
+      table.guildId,
+      table.userId,
+      table.rule,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const insertKonIncidentSchema = createInsertSchema(
+  konIncidentsTable,
+).omit({ id: true, createdAt: true });
+export type InsertKonIncident = z.infer<typeof insertKonIncidentSchema>;
+export type KonIncidentRow = typeof konIncidentsTable.$inferSelect;
+export type KonGuildSettingsRow = typeof konGuildSettingsTable.$inferSelect;

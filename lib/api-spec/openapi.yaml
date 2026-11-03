@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: kon
+    description: Kon Discord security bot
 paths:
   /healthz:
     get:
@@ -24,7 +26,142 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /kon/status:
+    get:
+      operationId: getKonStatus
+      tags: [kon]
+      summary: Get the bot connection status
+      responses:
+        "200":
+          description: Current bot and setup status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonStatus"
+  /kon/auth/session:
+    get:
+      operationId: getKonSession
+      tags: [kon]
+      summary: Get the signed-in Discord account and manageable servers
+      responses:
+        "200":
+          description: Current dashboard session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonSession"
+  /kon/auth/discord:
+    get:
+      operationId: startKonDiscordLogin
+      tags: [kon]
+      summary: Start Discord OAuth login
+      responses:
+        "302":
+          description: Redirects to Discord authorization
+  /kon/auth/discord/callback:
+    get:
+      operationId: finishKonDiscordLogin
+      tags: [kon]
+      summary: Complete Discord OAuth login
+      responses:
+        "302":
+          description: Redirects back to the dashboard
+  /kon/auth/logout:
+    post:
+      operationId: logoutKonSession
+      tags: [kon]
+      summary: End the dashboard session
+      responses:
+        "204":
+          description: Session cleared
+  /kon/guilds/{guildId}/overview:
+    get:
+      operationId: getKonGuildOverview
+      tags: [kon]
+      summary: Get a guild security overview
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      responses:
+        "200":
+          description: Overview and latest moderation activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonOverview"
+  /kon/guilds/{guildId}/config:
+    get:
+      operationId: getKonGuildConfig
+      tags: [kon]
+      summary: Get security settings for a guild
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      responses:
+        "200":
+          description: Guild security settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonSecurityConfig"
+    put:
+      operationId: updateKonGuildConfig
+      tags: [kon]
+      summary: Save security settings for a guild
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonSecurityConfigInput"
+      responses:
+        "200":
+          description: Saved guild security settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonSecurityConfig"
+  /kon/guilds/{guildId}/channels:
+    get:
+      operationId: getKonGuildChannels
+      tags: [kon]
+      summary: List text channels available to the bot
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      responses:
+        "200":
+          description: Channels the bot can use for moderation logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KonChannel"
+  /kon/guilds/{guildId}/incidents:
+    get:
+      operationId: getKonGuildIncidents
+      tags: [kon]
+      summary: List recent moderation incidents
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      responses:
+        "200":
+          description: Recent moderation incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KonIncident"
 components:
+  parameters:
+    GuildId:
+      name: guildId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[0-9]{5,25}$"
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +170,269 @@ components:
           type: string
       required:
         - status
+    KonStatus:
+      type: object
+      properties:
+        botOnline:
+          type: boolean
+        botName:
+          type: ["string", "null"]
+        botId:
+          type: ["string", "null"]
+        inviteUrl:
+          type: ["string", "null"]
+          format: uri
+        oauthRedirectUri:
+          type: ["string", "null"]
+          format: uri
+        messageContentIntentRequired:
+          type: boolean
+        setupMessage:
+          type: ["string", "null"]
+      required: [botOnline, botName, botId, inviteUrl, oauthRedirectUri, messageContentIntentRequired, setupMessage]
+    KonUser:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+          format: uri
+      required: [id, username, avatarUrl]
+    KonGuild:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        iconUrl:
+          type: ["string", "null"]
+          format: uri
+        owner:
+          type: boolean
+        canManage:
+          type: boolean
+        botInGuild:
+          type: boolean
+      required: [id, name, iconUrl, owner, canManage, botInGuild]
+    KonSession:
+      type: object
+      properties:
+        authenticated:
+          type: boolean
+        user:
+          anyOf:
+            - $ref: "#/components/schemas/KonUser"
+            - type: "null"
+        guilds:
+          type: array
+          items:
+            $ref: "#/components/schemas/KonGuild"
+        loginUrl:
+          type: string
+      required: [authenticated, user, guilds, loginUrl]
+    KonChannel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        canSendLogs:
+          type: boolean
+        isPrivate:
+          type: boolean
+      required: [id, name, canSendLogs, isPrivate]
+    KonIncident:
+      type: object
+      properties:
+        id:
+          type: integer
+        guildId:
+          type: string
+        userId:
+          type: string
+        rule:
+          type: string
+        action:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high, manual]
+        summary:
+          type: string
+        messageId:
+          type: ["string", "null"]
+        channelId:
+          type: ["string", "null"]
+        moderatorId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        contentExcerpt:
+          type: ["string", "null"]
+      required: [id, guildId, userId, rule, action, severity, summary, messageId, channelId, moderatorId, createdAt, expiresAt, contentExcerpt]
+    KonOverview:
+      type: object
+      properties:
+        guildId:
+          type: string
+        guildName:
+          type: string
+        botOnline:
+          type: boolean
+        botInGuild:
+          type: boolean
+        incidentsToday:
+          type: integer
+        activeWarnings:
+          type: integer
+        highRiskToday:
+          type: integer
+        enabledRuleCount:
+          type: integer
+        logChannelId:
+          type: ["string", "null"]
+        lastActivityAt:
+          type: ["string", "null"]
+          format: date-time
+        latestIncidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/KonIncident"
+      required: [guildId, guildName, botOnline, botInGuild, incidentsToday, activeWarnings, highRiskToday, enabledRuleCount, logChannelId, lastActivityAt, latestIncidents]
+    KonLinkRules:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        authorizedRoleIds:
+          type: array
+          items:
+            type: string
+        trustedDomains:
+          type: array
+          items:
+            type: string
+      required: [enabled, authorizedRoleIds, trustedDomains]
+    KonScamRules:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        lowRiskAction:
+          type: string
+          enum: [monitor, log]
+        mediumRiskAction:
+          type: string
+          enum: [monitor, delete_warn, delete_timeout]
+        highRiskAction:
+          type: string
+          enum: [delete_warn, delete_timeout]
+        mediumTimeoutMinutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+        highTimeoutMinutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+      required: [enabled, lowRiskAction, mediumRiskAction, highRiskAction, mediumTimeoutMinutes, highTimeoutMinutes]
+    KonProgression:
+      type: object
+      properties:
+        warningExpirationDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+        timeoutMinutes:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+      required: [warningExpirationDays, timeoutMinutes]
+    KonSecurityConfig:
+      type: object
+      properties:
+        guildId:
+          type: string
+        enabled:
+          type: boolean
+        logChannelId:
+          type: ["string", "null"]
+        moderatorRoleIds:
+          type: array
+          items:
+            type: string
+        exemptChannelIds:
+          type: array
+          items:
+            type: string
+        includeRelevantContentInLogs:
+          type: boolean
+        links:
+          $ref: "#/components/schemas/KonLinkRules"
+        scams:
+          $ref: "#/components/schemas/KonScamRules"
+        blockedWords:
+          type: array
+          items:
+            type: string
+        wordFilterEnabled:
+          type: boolean
+        emojiLimitEnabled:
+          type: boolean
+        maxEmojis:
+          type: integer
+          minimum: 0
+          maximum: 50
+        progression:
+          $ref: "#/components/schemas/KonProgression"
+      required: [guildId, enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
+    KonSecurityConfigInput:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        logChannelId:
+          type: ["string", "null"]
+        moderatorRoleIds:
+          type: array
+          items:
+            type: string
+        exemptChannelIds:
+          type: array
+          items:
+            type: string
+        includeRelevantContentInLogs:
+          type: boolean
+        links:
+          $ref: "#/components/schemas/KonLinkRules"
+        scams:
+          $ref: "#/components/schemas/KonScamRules"
+        blockedWords:
+          type: array
+          items:
+            type: string
+        wordFilterEnabled:
+          type: boolean
+        emojiLimitEnabled:
+          type: boolean
+        maxEmojis:
+          type: integer
+          minimum: 0
+          maximum: 50
+        progression:
+          $ref: "#/components/schemas/KonProgression"
+      required: [enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
 

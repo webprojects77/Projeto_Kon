@@ -1,15 +1,16 @@
-# [Project name]
+# Kon Security
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Painel e bot de moderação para reduzir links indesejados, golpes e violações configuradas em servidores Discord.
 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/kon-security run dev` — run the Kon dashboard
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL`, `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`
 
 ## Stack
 
@@ -22,15 +23,28 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/api-server/src/lib/kon-bot.ts` — Discord gateway client and slash commands
+- `artifacts/api-server/src/lib/kon-moderation.ts` — message checks and moderation actions
+- `artifacts/api-server/src/lib/kon-auth.ts` — Discord OAuth and dashboard sessions
+- `artifacts/api-server/src/routes/kon.ts` — dashboard API routes
+- `artifacts/kon-security/src/` — Portuguese web dashboard
+- `lib/db/src/schema/kon.ts` — per-server settings, incidents, and dashboard sessions
+- `lib/api-spec/openapi.yaml` — API contract source of truth
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The bot gateway uses `DISCORD_BOT_TOKEN`; dashboard login is a separate Discord OAuth flow using `DISCORD_CLIENT_SECRET`.
+- OAuth sessions are server-side and signed by `SESSION_SECRET`; Discord access tokens are not retained.
+- Trusted domains help classify suspicious links but never authorize ordinary members to post links.
+- The bot needs Message Content Intent enabled in the Discord Developer Portal for message filters.
+- Moderation records are stored by occurrence; the bot does not archive all server conversations.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Discord bot with link, scam-signal, configured word, and emoji-count rules.
+- Slash commands for warnings, timeouts, bans, kicks, purges, logs, and configuration.
+- Per-server dashboard for settings, incidents, status, and private moderation-log setup.
+- Automatic actions are configurable; scam indicators do not claim certainty or automatically ban members.
 
 ## User preferences
 
@@ -38,7 +52,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Add the current callback shown in the dashboard to the Discord application's OAuth2 Redirects.
+- Configure a private text channel for logs; it must be hidden from `@everyone` and allow the bot to send embeds.
+- Run API code generation after changing `lib/api-spec/openapi.yaml`.
 
 ## Pointers
 
