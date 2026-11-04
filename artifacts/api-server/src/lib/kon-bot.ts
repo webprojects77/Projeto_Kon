@@ -29,12 +29,12 @@ const commands = [
     .setDescription("Advertir um membro e registrar o motivo")
     .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
     .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("warnings")
     .setDescription("Consultar advertências ativas de um membro")
     .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("clearwarnings")
     .setDescription("Limpar advertências ativas sem apagar o histórico de auditoria")
@@ -47,38 +47,38 @@ const commands = [
     .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
     .addIntegerOption((option) => option.setName("duracao").setDescription("Duração em minutos, de 1 a 40320").setMinValue(1).setMaxValue(40320).setRequired(true))
     .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("unmute")
     .setDescription("Remover timeout de um membro")
     .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
     .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("ban")
     .setDescription("Banir um membro")
     .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
     .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
     .addIntegerOption((option) => option.setName("apagar_mensagens").setDescription("Apagar mensagens dos últimos dias (0 a 7)").setMinValue(0).setMaxValue(7))
-    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("kick")
     .setDescription("Expulsar um membro")
     .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
     .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("purge")
     .setDescription("Apagar de 1 a 100 mensagens recentes")
     .addIntegerOption((option) => option.setName("quantidade").setDescription("Quantidade").setMinValue(1).setMaxValue(100).setRequired(true))
     .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("modlogs")
     .setDescription("Consultar registros de moderação do servidor")
     .addUserOption((option) => option.setName("membro").setDescription("Filtrar por membro"))
     .addIntegerOption((option) => option.setName("quantidade").setDescription("Até 25 registros").setMinValue(1).setMaxValue(25))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("config")
     .setDescription("Consultar e alterar as regras de segurança do Kon")
@@ -95,7 +95,7 @@ const commands = [
     .addSubcommand((subcommand) => subcommand.setName("cargo-links-remover").setDescription("Remover autorização de links de um cargo").addRoleOption((option) => option.setName("cargo").setDescription("Cargo").setRequired(true)))
     .addSubcommand((subcommand) => subcommand.setName("canal-excecao-adicionar").setDescription("Isentar canal dos filtros").addChannelOption((option) => option.setName("canal").setDescription("Canal").addChannelTypes(ChannelType.GuildText).setRequired(true)))
     .addSubcommand((subcommand) => subcommand.setName("canal-excecao-remover").setDescription("Remover exceção de canal").addChannelOption((option) => option.setName("canal").setDescription("Canal").addChannelTypes(ChannelType.GuildText).setRequired(true)))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+    .setDefaultMemberPermissions(null),
 ].map((command) => command.toJSON());
 
 export function getKonBotClient(): Client | null {
@@ -342,6 +342,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     await respond(interaction, "Este comando só pode ser usado dentro de um servidor.");
     return;
   }
+  await interaction.deferReply({ ephemeral: true });
   const isAdminOnly =
     interaction.commandName === "clearwarnings" ||
     (interaction.commandName === "config" &&
@@ -350,7 +351,6 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     await respond(interaction, "Você não tem permissão para executar este comando.");
     return;
   }
-  await interaction.deferReply({ ephemeral: true });
 
   const guild = interaction.guild;
   const moderatorId = interaction.user.id;
@@ -543,6 +543,10 @@ export function startKonBot(): void {
   });
   client.on(Events.InteractionCreate, (interaction) => {
     if (!interaction.isChatInputCommand()) return;
+    logger.info(
+      { guildId: interaction.guildId, command: interaction.commandName },
+      "Kon slash interaction received",
+    );
     void handleCommand(interaction).catch(async (error) => {
       logger.error(
         { err: error, guildId: interaction.guildId, command: interaction.commandName },
