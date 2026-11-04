@@ -342,6 +342,17 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     await respond(interaction, "Este comando só pode ser usado dentro de um servidor.");
     return;
   }
+  if (interaction.commandName === "ping") {
+    await interaction.reply({ content: "Pong! O Kon está online.", ephemeral: true });
+    return;
+  }
+  if (!commands.some((command) => command.name === interaction.commandName)) {
+    await interaction.reply({
+      content: "Esse comando não está configurado no Kon. Os comandos de moderação disponíveis começam com /warn, /mute e /config.",
+      ephemeral: true,
+    });
+    return;
+  }
   await interaction.deferReply({ ephemeral: true });
   const isAdminOnly =
     interaction.commandName === "clearwarnings" ||
@@ -489,7 +500,10 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
         ? rows.map((row) => `#${row.id} · <@${row.userId}> · ${row.rule}/${row.action} · ${row.summary} · ${row.createdAt.toLocaleString("pt-BR")}`).join("\n")
         : "Nenhum registro encontrado.",
     );
+    return;
   }
+
+  await respond(interaction, "O Kon recebeu o comando, mas ainda não tem uma ação configurada para ele.");
 }
 
 async function inspectMessageSafely(message: Message): Promise<void> {
