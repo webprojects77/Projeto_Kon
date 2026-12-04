@@ -210,7 +210,10 @@ router.put("/kon/guilds/:guildId/config", async (req, res): Promise<void> => {
   }
   const next = await saveKonConfig(
     params.data.guildId,
-    body.data,
+    {
+      ...body.data,
+      welcome: (await getKonConfig(params.data.guildId)).welcome,
+    },
     session.user.id,
   );
   await recordDashboardConfigChange(

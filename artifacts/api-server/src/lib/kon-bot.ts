@@ -1,6 +1,7 @@
 import {
   ChannelType,
   Client,
+  EmbedBuilder,
   Events,
   GatewayIntentBits,
   PermissionFlagsBits,
@@ -78,6 +79,50 @@ const commands = [
     .setDescription("Consultar registros de moderação do servidor")
     .addUserOption((option) => option.setName("membro").setDescription("Filtrar por membro"))
     .addIntegerOption((option) => option.setName("quantidade").setDescription("Até 25 registros").setMinValue(1).setMaxValue(25))
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("ping")
+    .setDescription("Verificar se o Kon está online")
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("boasvindas")
+    .setDescription("Configurar mensagens automáticas para novos membros")
+    .addSubcommand((subcommand) =>
+      subcommand
+        .setName("configurar")
+        .setDescription("Definir canal, mensagem e GIF de boas-vindas")
+        .addChannelOption((option) =>
+          option
+            .setName("canal")
+            .setDescription("Canal de texto para as boas-vindas")
+            .addChannelTypes(ChannelType.GuildText)
+            .setRequired(true),
+        )
+        .addStringOption((option) =>
+          option
+            .setName("mensagem")
+            .setDescription("Use {user}, {server} e {members} como marcadores")
+            .setMaxLength(1500)
+            .setRequired(true),
+        )
+        .addStringOption((option) =>
+          option
+            .setName("gif_url")
+            .setDescription("Link público HTTPS direto para um arquivo .gif")
+            .setMaxLength(500)
+            .setRequired(true),
+        ),
+    )
+    .addSubcommand((subcommand) =>
+      subcommand
+        .setName("testar")
+        .setDescription("Enviar uma mensagem de teste no canal configurado"),
+    )
+    .addSubcommand((subcommand) =>
+      subcommand
+        .setName("desativar")
+        .setDescription("Desativar as boas-vindas automáticas"),
+    )
     .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
     .setName("config")
@@ -245,6 +290,7 @@ async function handleConfigCommand(
         `Filtro de palavras: ${config.wordFilterEnabled ? "ativo" : "inativo"} (${config.blockedWords.length} termos)`,
         `Limite de emojis: ${config.emojiLimitEnabled ? `${config.maxEmojis} por mensagem` : "inativo"}`,
         `Canal de logs: ${config.logChannelId ? `<#${config.logChannelId}>` : "não configurado"}`,
+        `Boas-vindas: ${config.welcome.enabled && config.welcome.channelId ? `ativas em <#${config.welcome.channelId}>` : "inativas"}`,
       ].join("\n"),
     );
     return;
@@ -337,6 +383,155 @@ async function handleConfigCommand(
   await respond(interaction, changeSummary);
 }
 
+function getDirectGifUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      !url.pathname.toLowerCase().endsWith(".gif")
+    ) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function sendWelcomeMessage(
+  guild: NonNullable<ChatInputCommandInteraction["guild"]>,
+  member: GuildMember,
+  welcome: Awaited<ReturnType<typeof getKonConfig>>["welcome"],
+): Promise<void> {
+  if (!welcome.enabled || !welcome.channelId || !welcome.gifUrl) {
+    throw new Error("As boas-vindas ainda não estão configuradas.");
+  }
+
+  const channel = await guild.channels.fetch(welcome.channelId).catch(() => null);
+  if (!channel || channel.type !== ChannelType.GuildText) {
+    throw new Error("O canal configurado para boas-vindas não está disponível.");
+  }
+
+  const content = welcome.message
+    .replaceAll("{user}", `<@${member.id}>`)
+    .replaceAll("{server}", guild.name)
+    .replaceAll("{members}", String(guild.memberCount ?? ""))
+    .slice(0, 1900);
+  const embed = new EmbedBuilder().setImage(welcome.gifUrl);
+
+  await channel.send({
+    content,
+    embeds: [embed],
+    allowedMentions: { parse: [], users: [member.id] },
+  });
+}
+
+async function handleWelcomeCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  if (!interaction.guild) return;
+  const guild = interaction.guild;
+  const subcommand = interaction.options.getSubcommand(false);
+  if (!subcommand) {
+    await respond(
+      interaction,
+      "Use /boasvindas configurar para definir o canal, a mensagem e o GIF.",
+    );
+    return;
+  }
+  const config = await getKonConfig(guild.id);
+
+  if (subcommand === "configurar") {
+    const selectedChannel = interaction.options.getChannel("canal", true);
+    const gifUrl = getDirectGifUrl(
+      interaction.options.getString("gif_url", true).trim(),
+    );
+    if (!gifUrl) {
+      await respond(
+        interaction,
+        "O GIF precisa ser um link HTTPS público direto para um arquivo .gif.",
+      );
+      return;
+    }
+
+    const channel = await guild.channels.fetch(selectedChannel.id).catch(() => null);
+    const botMember = guild.members.me;
+    if (
+      !channel ||
+      channel.type !== ChannelType.GuildText ||
+      !botMember ||
+      !channel
+        .permissionsFor(botMember)
+        ?.has([
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.EmbedLinks,
+        ])
+    ) {
+      await respond(
+        interaction,
+        "Escolha um canal de texto em que o Kon possa ver, enviar mensagens e incorporar links.",
+      );
+      return;
+    }
+
+    config.welcome = {
+      enabled: true,
+      channelId: channel.id,
+      message: interaction.options.getString("mensagem", true).trim(),
+      gifUrl,
+    };
+    const { saveKonConfig } = await import("./kon-store");
+    await saveKonConfig(guild.id, config, interaction.user.id);
+    await recordManualAction(
+      guild,
+      interaction.user.id,
+      "welcome_config",
+      "config_update",
+      `Boas-vindas ativadas em #${channel.name}; mensagem e GIF configurados.`,
+      interaction.user.id,
+    );
+    await respond(
+      interaction,
+      `Boas-vindas ativadas em <#${channel.id}>. Use {user}, {server} e {members} na mensagem para personalizá-la. Teste com /boasvindas testar.`,
+    );
+    return;
+  }
+
+  if (subcommand === "desativar") {
+    config.welcome.enabled = false;
+    const { saveKonConfig } = await import("./kon-store");
+    await saveKonConfig(guild.id, config, interaction.user.id);
+    await recordManualAction(
+      guild,
+      interaction.user.id,
+      "welcome_config",
+      "config_update",
+      "Boas-vindas automáticas desativadas.",
+      interaction.user.id,
+    );
+    await respond(interaction, "As boas-vindas automáticas foram desativadas.");
+    return;
+  }
+
+  if (subcommand === "testar") {
+    if (!config.welcome.enabled || !config.welcome.channelId || !config.welcome.gifUrl) {
+      await respond(
+        interaction,
+        "Configure primeiro com /boasvindas configurar, incluindo canal, mensagem e GIF.",
+      );
+      return;
+    }
+    const member = await guild.members.fetch(interaction.user.id);
+    await sendWelcomeMessage(guild, member, config.welcome);
+    await respond(
+      interaction,
+      `Mensagem de teste enviada em <#${config.welcome.channelId}>.`,
+    );
+  }
+}
+
 async function handleCommand(interaction: ChatInputCommandInteraction): Promise<void> {
   if (!interaction.guild) {
     await respond(interaction, "Este comando só pode ser usado dentro de um servidor.");
@@ -356,6 +551,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
   await interaction.deferReply({ ephemeral: true });
   const isAdminOnly =
     interaction.commandName === "clearwarnings" ||
+    interaction.commandName === "boasvindas" ||
     (interaction.commandName === "config" &&
       interaction.options.getSubcommand() !== "ver");
   if (!(await hasCommandAccess(interaction, isAdminOnly))) {
@@ -367,6 +563,10 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
   const moderatorId = interaction.user.id;
   if (interaction.commandName === "config") {
     await handleConfigCommand(interaction);
+    return;
+  }
+  if (interaction.commandName === "boasvindas") {
+    await handleWelcomeCommand(interaction);
     return;
   }
 
@@ -528,6 +728,7 @@ export function startKonBot(): void {
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.GuildMembers,
       GatewayIntentBits.MessageContent,
     ],
   });
@@ -553,6 +754,20 @@ export function startKonBot(): void {
     void (async () => {
       const message = newMessage.partial ? await newMessage.fetch().catch(() => null) : newMessage;
       if (message) await inspectMessageSafely(message);
+    })();
+  });
+  client.on(Events.GuildMemberAdd, (member) => {
+    void (async () => {
+      try {
+        const config = await getKonConfig(member.guild.id);
+        if (!config.welcome.enabled) return;
+        await sendWelcomeMessage(member.guild, member, config.welcome);
+      } catch (error) {
+        logger.error(
+          { err: error, guildId: member.guild.id, userId: member.id },
+          "Kon welcome message failed",
+        );
+      }
     })();
   });
   client.on(Events.InteractionCreate, (interaction) => {

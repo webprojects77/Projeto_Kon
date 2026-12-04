@@ -17,6 +17,12 @@ export type KonSecurityConfigData = {
   moderatorRoleIds: string[];
   exemptChannelIds: string[];
   includeRelevantContentInLogs: boolean;
+  welcome: {
+    enabled: boolean;
+    channelId: string | null;
+    message: string;
+    gifUrl: string | null;
+  };
   links: {
     enabled: boolean;
     authorizedRoleIds: string[];
@@ -54,6 +60,12 @@ export const defaultKonSecurityConfig: KonSecurityConfigData = {
   moderatorRoleIds: [],
   exemptChannelIds: [],
   includeRelevantContentInLogs: false,
+  welcome: {
+    enabled: false,
+    channelId: null,
+    message: "Bem-vindo(a), {user}, ao {server}! Você é nosso membro número {members}.",
+    gifUrl: null,
+  },
   links: {
     enabled: true,
     authorizedRoleIds: [],

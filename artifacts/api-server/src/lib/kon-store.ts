@@ -21,6 +21,10 @@ export async function getKonConfig(
     return {
       ...defaultKonSecurityConfig,
       ...settings.config,
+      welcome: {
+        ...defaultKonSecurityConfig.welcome,
+        ...settings.config.welcome,
+      },
       links: { ...defaultKonSecurityConfig.links, ...settings.config.links },
       scams: { ...defaultKonSecurityConfig.scams, ...settings.config.scams },
       progression: {
