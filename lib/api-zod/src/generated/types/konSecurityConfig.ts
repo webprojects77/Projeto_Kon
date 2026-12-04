@@ -11,6 +11,8 @@ import type { KonScamRules } from './konScamRules';
 
 export interface KonSecurityConfig {
   guildId: string;
+  /** @minimum 1 */
+  revision: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;

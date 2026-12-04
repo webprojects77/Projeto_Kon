@@ -22,8 +22,12 @@ import type {
 import type {
   HealthStatus,
   KonChannel,
+  KonGuildPermissions,
+  KonGuildPermissionsInput,
   KonIncident,
   KonOverview,
+  KonPermissionCheck,
+  KonPermissionCheckInput,
   KonSecurityConfig,
   KonSecurityConfigInput,
   KonSession,
@@ -714,7 +718,7 @@ return customFetch<KonSecurityConfig>(getUpdateKonGuildConfigUrl(guildId),
 
 export const getUpdateKonGuildConfigMutationKey = () => ['updateKonGuildConfig'] as const;
 
-export const getUpdateKonGuildConfigMutationOptions = <TError = ErrorType<unknown>,
+export const getUpdateKonGuildConfigMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildConfig>>, TError,UpdateKonGuildConfigMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildConfig>>, TError,UpdateKonGuildConfigMutationVariables, TContext> => {
 
@@ -743,13 +747,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateKonGuildConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateKonGuildConfig>>>
     export type UpdateKonGuildConfigMutationBody = BodyType<KonSecurityConfigInput>
-    export type UpdateKonGuildConfigMutationError = ErrorType<unknown>
+    export type UpdateKonGuildConfigMutationError = ErrorType<void>
     export type UpdateKonGuildConfigMutationVariables = {guildId: string;data: BodyType<KonSecurityConfigInput>}
 
     /**
  * @summary Save security settings for a guild
  */
-export const useUpdateKonGuildConfig = <TError = ErrorType<unknown>,
+export const useUpdateKonGuildConfig = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildConfig>>, TError,UpdateKonGuildConfigMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateKonGuildConfig>>,
@@ -758,6 +762,261 @@ export const useUpdateKonGuildConfig = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateKonGuildConfigMutationOptions(options));
+    }
+
+export const getGetKonGuildPermissionsUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/permissions`
+}
+
+/**
+ * @summary Get feature permissions for a guild
+ */
+export const getKonGuildPermissions = async (guildId: string, options?: Parameters<typeof customFetch>[1]): Promise<KonGuildPermissions> => {
+
+  return customFetch<KonGuildPermissions>(getGetKonGuildPermissionsUrl(guildId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetKonGuildPermissionsQueryKey = (guildId: string,) => {
+    return [
+    `/api/kon/guilds/${guildId}/permissions`
+    ] as const;
+    }
+
+
+export const getGetKonGuildPermissionsQueryOptions = <TData = Awaited<ReturnType<typeof getKonGuildPermissions>>, TError = ErrorType<unknown>>(guildId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKonGuildPermissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetKonGuildPermissionsQueryKey(guildId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getKonGuildPermissions>>> = ({ signal }) => getKonGuildPermissions(guildId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: guildId !== null && guildId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKonGuildPermissions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetKonGuildPermissionsQueryResult = NonNullable<Awaited<ReturnType<typeof getKonGuildPermissions>>>
+export type GetKonGuildPermissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get feature permissions for a guild
+ */
+
+export function useGetKonGuildPermissions<TData = Awaited<ReturnType<typeof getKonGuildPermissions>>, TError = ErrorType<unknown>>(
+ guildId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKonGuildPermissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetKonGuildPermissionsQueryOptions(guildId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateKonGuildPermissionsUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/permissions`
+}
+
+/**
+ * @summary Save feature permissions for a guild
+ */
+export const updateKonGuildPermissions = async (guildId: string,
+    konGuildPermissionsInput: KonGuildPermissionsInput, options?: Parameters<typeof customFetch>[1]): Promise<KonGuildPermissions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonGuildPermissions>(getUpdateKonGuildPermissionsUrl(guildId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konGuildPermissionsInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateKonGuildPermissionsMutationKey = () => ['updateKonGuildPermissions'] as const;
+
+export const getUpdateKonGuildPermissionsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildPermissions>>, TError,UpdateKonGuildPermissionsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildPermissions>>, TError,UpdateKonGuildPermissionsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateKonGuildPermissionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateKonGuildPermissions>>, UpdateKonGuildPermissionsMutationVariables> = (props) => {
+          const {guildId,data} = props ?? {};
+
+          return  updateKonGuildPermissions(guildId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateKonGuildPermissionsMutationResult = NonNullable<Awaited<ReturnType<typeof updateKonGuildPermissions>>>
+    export type UpdateKonGuildPermissionsMutationBody = BodyType<KonGuildPermissionsInput>
+    export type UpdateKonGuildPermissionsMutationError = ErrorType<void>
+    export type UpdateKonGuildPermissionsMutationVariables = {guildId: string;data: BodyType<KonGuildPermissionsInput>}
+
+    /**
+ * @summary Save feature permissions for a guild
+ */
+export const useUpdateKonGuildPermissions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildPermissions>>, TError,UpdateKonGuildPermissionsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateKonGuildPermissions>>,
+        TError,
+        UpdateKonGuildPermissionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateKonGuildPermissionsMutationOptions(options));
+    }
+
+export const getCheckKonGuildPermissionUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/permissions/check`
+}
+
+/**
+ * @summary Check whether a member can use a feature
+ */
+export const checkKonGuildPermission = async (guildId: string,
+    konPermissionCheckInput: KonPermissionCheckInput, options?: Parameters<typeof customFetch>[1]): Promise<KonPermissionCheck> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonPermissionCheck>(getCheckKonGuildPermissionUrl(guildId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konPermissionCheckInput)
+  }
+);}
+
+
+
+
+
+export const getCheckKonGuildPermissionMutationKey = () => ['checkKonGuildPermission'] as const;
+
+export const getCheckKonGuildPermissionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkKonGuildPermission>>, TError,CheckKonGuildPermissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkKonGuildPermission>>, TError,CheckKonGuildPermissionMutationVariables, TContext> => {
+
+const mutationKey = getCheckKonGuildPermissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkKonGuildPermission>>, CheckKonGuildPermissionMutationVariables> = (props) => {
+          const {guildId,data} = props ?? {};
+
+          return  checkKonGuildPermission(guildId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckKonGuildPermissionMutationResult = NonNullable<Awaited<ReturnType<typeof checkKonGuildPermission>>>
+    export type CheckKonGuildPermissionMutationBody = BodyType<KonPermissionCheckInput>
+    export type CheckKonGuildPermissionMutationError = ErrorType<unknown>
+    export type CheckKonGuildPermissionMutationVariables = {guildId: string;data: BodyType<KonPermissionCheckInput>}
+
+    /**
+ * @summary Check whether a member can use a feature
+ */
+export const useCheckKonGuildPermission = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkKonGuildPermission>>, TError,CheckKonGuildPermissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof checkKonGuildPermission>>,
+        TError,
+        CheckKonGuildPermissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckKonGuildPermissionMutationOptions(options));
     }
 
 export const getGetKonGuildChannelsUrl = (guildId: string,) => {

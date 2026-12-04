@@ -14,148 +14,107 @@ import {
 } from "discord.js";
 import {
   clearMemberWarnings,
+  getKonBotServiceStatus,
   getKonConfig,
   listKonIncidents,
   listMemberWarnings,
+  saveKonBotServiceStatus,
 } from "./kon-store";
 import { inspectKonMessage, recordManualAction } from "./kon-moderation";
 import { logger } from "./logger";
 
 let client: Client | null = null;
 let botError = false;
+let heartbeatTimer: NodeJS.Timeout | null = null;
 
 const commands = [
   new SlashCommandBuilder()
-    .setName("warn")
-    .setDescription("Advertir um membro e registrar o motivo")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("warnings")
-    .setDescription("Consultar advertências ativas de um membro")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("clearwarnings")
-    .setDescription("Limpar advertências ativas sem apagar o histórico de auditoria")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-  new SlashCommandBuilder()
-    .setName("mute")
-    .setDescription("Aplicar timeout temporário em um membro")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .addIntegerOption((option) => option.setName("duracao").setDescription("Duração em minutos, de 1 a 40320").setMinValue(1).setMaxValue(40320).setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("unmute")
-    .setDescription("Remover timeout de um membro")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("ban")
-    .setDescription("Banir um membro")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .addIntegerOption((option) => option.setName("apagar_mensagens").setDescription("Apagar mensagens dos últimos dias (0 a 7)").setMinValue(0).setMaxValue(7))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("kick")
-    .setDescription("Expulsar um membro")
-    .addUserOption((option) => option.setName("membro").setDescription("Membro").setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("purge")
-    .setDescription("Apagar de 1 a 100 mensagens recentes")
-    .addIntegerOption((option) => option.setName("quantidade").setDescription("Quantidade").setMinValue(1).setMaxValue(100).setRequired(true))
-    .addStringOption((option) => option.setName("motivo").setDescription("Motivo").setMaxLength(500).setRequired(true))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
-    .setName("modlogs")
-    .setDescription("Consultar registros de moderação do servidor")
-    .addUserOption((option) => option.setName("membro").setDescription("Filtrar por membro"))
-    .addIntegerOption((option) => option.setName("quantidade").setDescription("Até 25 registros").setMinValue(1).setMaxValue(25))
-    .setDefaultMemberPermissions(null),
-  new SlashCommandBuilder()
     .setName("ping")
-    .setDescription("Verificar se o Kon está online")
+    .setDescription("Verificar se o Kon está respondendo")
     .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
-    .setName("boasvindas")
-    .setDescription("Configurar mensagens automáticas para novos membros")
-    .addSubcommand((subcommand) =>
-      subcommand
-        .setName("configurar")
-        .setDescription("Definir canal, mensagem e GIF de boas-vindas")
-        .addChannelOption((option) =>
-          option
-            .setName("canal")
-            .setDescription("Canal de texto para as boas-vindas")
-            .addChannelTypes(ChannelType.GuildText)
-            .setRequired(true),
-        )
-        .addStringOption((option) =>
-          option
-            .setName("mensagem")
-            .setDescription("Use {user}, {server} e {members} como marcadores")
-            .setMaxLength(1500)
-            .setRequired(true),
-        )
-        .addStringOption((option) =>
-          option
-            .setName("gif_url")
-            .setDescription("Link público HTTPS direto para um arquivo .gif")
-            .setMaxLength(500)
-            .setRequired(true),
-        ),
-    )
-    .addSubcommand((subcommand) =>
-      subcommand
-        .setName("testar")
-        .setDescription("Enviar uma mensagem de teste no canal configurado"),
-    )
-    .addSubcommand((subcommand) =>
-      subcommand
-        .setName("desativar")
-        .setDescription("Desativar as boas-vindas automáticas"),
+    .setName("help")
+    .setDescription("Mostrar os comandos disponíveis do Kon")
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("botinfo")
+    .setDescription("Mostrar informações sobre o Kon")
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("serverinfo")
+    .setDescription("Mostrar informações deste servidor")
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("userinfo")
+    .setDescription("Consultar informações de um membro")
+    .addUserOption((option) =>
+      option.setName("membro").setDescription("Membro do servidor").setRequired(false),
     )
     .setDefaultMemberPermissions(null),
   new SlashCommandBuilder()
-    .setName("config")
-    .setDescription("Consultar e alterar as regras de segurança do Kon")
-    .addSubcommand((subcommand) => subcommand.setName("ver").setDescription("Consultar as configurações atuais"))
-    .addSubcommand((subcommand) => subcommand.setName("canal-logs").setDescription("Definir canal privado de logs").addChannelOption((option) => option.setName("canal").setDescription("Canal de texto").addChannelTypes(ChannelType.GuildText).setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("limite-emojis").setDescription("Ativar e definir o limite de emojis").addIntegerOption((option) => option.setName("maximo").setDescription("Quantidade permitida (0 a 50)").setMinValue(0).setMaxValue(50).setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("filtro-links").setDescription("Ativar ou desativar a política de links").addBooleanOption((option) => option.setName("ativo").setDescription("Estado do filtro").setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("filtro-golpes").setDescription("Ativar ou desativar a análise de golpes").addBooleanOption((option) => option.setName("ativo").setDescription("Estado da análise").setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("palavra-adicionar").setDescription("Adicionar termo ao filtro").addStringOption((option) => option.setName("termo").setDescription("Termo ou expressão").setMaxLength(80).setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("palavra-remover").setDescription("Remover termo do filtro").addStringOption((option) => option.setName("termo").setDescription("Termo ou expressão").setMaxLength(80).setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("cargo-moderador-adicionar").setDescription("Autorizar cargo a moderar pelo Kon").addRoleOption((option) => option.setName("cargo").setDescription("Cargo").setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("cargo-moderador-remover").setDescription("Remover autorização de moderação de um cargo").addRoleOption((option) => option.setName("cargo").setDescription("Cargo").setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("cargo-links-adicionar").setDescription("Autorizar cargo a enviar links").addRoleOption((option) => option.setName("cargo").setDescription("Cargo").setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("cargo-links-remover").setDescription("Remover autorização de links de um cargo").addRoleOption((option) => option.setName("cargo").setDescription("Cargo").setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("canal-excecao-adicionar").setDescription("Isentar canal dos filtros").addChannelOption((option) => option.setName("canal").setDescription("Canal").addChannelTypes(ChannelType.GuildText).setRequired(true)))
-    .addSubcommand((subcommand) => subcommand.setName("canal-excecao-remover").setDescription("Remover exceção de canal").addChannelOption((option) => option.setName("canal").setDescription("Canal").addChannelTypes(ChannelType.GuildText).setRequired(true)))
+    .setName("avatar")
+    .setDescription("Mostrar o avatar de um usuário")
+    .addUserOption((option) =>
+      option.setName("membro").setDescription("Usuário").setRequired(false),
+    )
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("uptime")
+    .setDescription("Consultar há quanto tempo o Kon está conectado")
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("membercount")
+    .setDescription("Consultar a quantidade de membros do servidor")
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("roleinfo")
+    .setDescription("Consultar informações de um cargo")
+    .addRoleOption((option) =>
+      option.setName("cargo").setDescription("Cargo do servidor").setRequired(true),
+    )
+    .setDefaultMemberPermissions(null),
+  new SlashCommandBuilder()
+    .setName("channelinfo")
+    .setDescription("Consultar informações de um canal")
+    .addChannelOption((option) =>
+      option.setName("canal").setDescription("Canal do servidor").setRequired(true),
+    )
     .setDefaultMemberPermissions(null),
 ].map((command) => command.toJSON());
+
+const botStartedAt = Date.now();
 
 export function getKonBotClient(): Client | null {
   return client;
 }
 
-export function getKonBotStatus(): {
+export async function getKonBotStatus(): Promise<{
   botOnline: boolean;
   botName: string | null;
   botId: string | null;
   inviteUrl: string | null;
   botError: boolean;
-} {
+  guildIds: string[];
+}> {
   const user = client?.user;
-  const botOnline = Boolean(user && client?.isReady());
+  let storedStatus = null;
+  try {
+    storedStatus = await getKonBotServiceStatus();
+  } catch (error) {
+    logger.warn({ err: error }, "Kon bot status could not be loaded from the database");
+  }
+  const localReady = Boolean(user && client?.isReady());
+  const storedStatusFresh =
+    Boolean(storedStatus) && Date.now() - storedStatus!.lastSeenAt.getTime() <= 90_000;
+  const botOnline =
+    localReady || Boolean(storedStatusFresh && storedStatus?.status === "online");
+  const botId = user?.id ?? storedStatus?.botId ?? null;
+  const botName = user?.username ?? storedStatus?.botName ?? null;
+  const guildIds = localReady
+    ? [...(client?.guilds.cache.keys() ?? [])]
+    : botOnline && storedStatus
+      ? storedStatus.guildIds
+      : [];
   const permissions = PermissionsBitField.resolve([
     PermissionFlagsBits.ViewChannel,
     PermissionFlagsBits.SendMessages,
@@ -166,16 +125,31 @@ export function getKonBotStatus(): {
     PermissionFlagsBits.KickMembers,
     PermissionFlagsBits.BanMembers,
   ]).toString();
-  const inviteUrl = user
-    ? `https://discord.com/oauth2/authorize?client_id=${user.id}&scope=bot%20applications.commands&permissions=${permissions}`
+  const inviteUrl = botId
+    ? `https://discord.com/oauth2/authorize?client_id=${botId}&scope=bot%20applications.commands&permissions=${permissions}`
     : null;
   return {
     botOnline,
-    botName: user?.username ?? null,
-    botId: user?.id ?? null,
+    botName,
+    botId,
     inviteUrl,
-    botError,
+    botError: botError || Boolean(storedStatusFresh && storedStatus?.lastErrorCode),
+    guildIds,
   };
+}
+
+async function persistBotStatus(
+  status: "starting" | "online" | "offline",
+  lastErrorCode: string | null = null,
+): Promise<void> {
+  const ready = Boolean(client?.isReady());
+  await saveKonBotServiceStatus({
+    status: ready ? status : status === "online" ? "offline" : status,
+    botId: client?.user?.id ?? null,
+    botName: client?.user?.username ?? null,
+    guildIds: ready ? [...(client?.guilds.cache.keys() ?? [])] : [],
+    lastErrorCode,
+  });
 }
 
 async function syncGuildCommands(guildId: string): Promise<void> {
@@ -183,9 +157,28 @@ async function syncGuildCommands(guildId: string): Promise<void> {
   try {
     const guild = await client.guilds.fetch(guildId);
     await guild.commands.set(commands);
-    logger.info({ guildId }, "Kon slash commands registered");
+    logger.info(
+      { guildId, commandNames: commands.map((command) => command.name) },
+      "Kon slash commands registered",
+    );
   } catch (error) {
     logger.warn({ err: error, guildId }, "Kon could not register slash commands");
+  }
+}
+
+async function clearLegacyGlobalCommands(): Promise<void> {
+  if (!client?.application) return;
+  try {
+    const existing = await client.application.commands.fetch();
+    if (existing.size > 0) {
+      await client.application.commands.set([]);
+      logger.info(
+        { removedCount: existing.size },
+        "Kon legacy global slash commands removed",
+      );
+    }
+  } catch (error) {
+    logger.warn({ err: error }, "Kon could not remove legacy global slash commands");
   }
 }
 
@@ -265,9 +258,16 @@ async function respond(
 ): Promise<void> {
   const safe = content.slice(0, 1900);
   if (interaction.deferred || interaction.replied) {
-    await interaction.editReply({ content: safe });
+    await interaction.editReply({
+      content: safe,
+      allowedMentions: { parse: [] },
+    });
   } else {
-    await interaction.reply({ content: safe, ephemeral: true });
+    await interaction.reply({
+      content: safe,
+      ephemeral: true,
+      allowedMentions: { parse: [] },
+    });
   }
 }
 
@@ -532,19 +532,176 @@ async function handleWelcomeCommand(
   }
 }
 
+function formatUptime(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  const remainingSeconds = seconds % 60;
+  return [
+    days ? `${days}d` : null,
+    hours ? `${hours}h` : null,
+    minutes ? `${minutes}m` : null,
+    `${remainingSeconds}s`,
+  ].filter(Boolean).join(" ");
+}
+
+async function handleGeneralCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<boolean> {
+  const commandName = interaction.commandName;
+  if (commandName === "ping") {
+    const gatewayPing = client?.ws.ping;
+    await respond(
+      interaction,
+      `Pong! O Kon está online.${typeof gatewayPing === "number" && gatewayPing >= 0 ? ` Latência do Discord: ${gatewayPing} ms.` : ""}`,
+    );
+    return true;
+  }
+
+  if (commandName === "help") {
+    await respond(
+      interaction,
+      [
+        "**Comandos gerais do Kon**",
+        "/ping — verificar conexão",
+        "/help — listar comandos disponíveis",
+        "/botinfo — informações do bot",
+        "/serverinfo — informações do servidor",
+        "/userinfo — informações de um membro",
+        "/avatar — avatar de um usuário",
+        "/uptime — tempo conectado",
+        "/membercount — total de membros",
+        "/roleinfo — detalhes de um cargo",
+        "/channelinfo — detalhes de um canal",
+        "",
+        "Os comandos de moderação serão registrados quando cada módulo estiver implementado.",
+      ].join("\n"),
+    );
+    return true;
+  }
+
+  if (!["botinfo", "serverinfo", "userinfo", "avatar", "uptime", "membercount", "roleinfo", "channelinfo"].includes(commandName)) {
+    return false;
+  }
+
+  const guild = interaction.guild;
+  if (!guild) {
+    await respond(interaction, "Este comando só pode ser usado dentro de um servidor.");
+    return true;
+  }
+  await interaction.deferReply({ ephemeral: true });
+
+  if (commandName === "botinfo") {
+    const status = await getKonBotStatus();
+    await respond(
+      interaction,
+      [
+        `**${status.botName ?? "Kon"}**`,
+        `Estado: ${status.botOnline ? "online" : "offline"}`,
+        `Servidores conectados: ${client?.guilds.cache.size ?? 0}`,
+        `ID da aplicação: ${status.botId ?? "indisponível"}`,
+      ].join("\n"),
+    );
+    return true;
+  }
+
+  if (commandName === "serverinfo") {
+    await respond(
+      interaction,
+      [
+        `**${guild.name}**`,
+        `ID: ${guild.id}`,
+        `Dono: <@${guild.ownerId}>`,
+        `Membros: ${guild.memberCount}`,
+        `Criado em: ${guild.createdAt.toLocaleDateString("pt-BR")}`,
+      ].join("\n"),
+    );
+    return true;
+  }
+
+  if (commandName === "userinfo") {
+    const user = interaction.options.getUser("membro") ?? interaction.user;
+    const member = await guild.members.fetch(user.id).catch(() => null);
+    if (!member) {
+      await respond(interaction, `${user.username} não foi encontrado neste servidor.`);
+      return true;
+    }
+    const roles = member.roles.cache
+      .filter((role) => role.id !== guild.id)
+      .map((role) => role.name)
+      .slice(0, 8);
+    await respond(
+      interaction,
+      [
+        `**${user.username}**`,
+        `ID: ${user.id}`,
+        `Conta criada: ${user.createdAt.toLocaleDateString("pt-BR")}`,
+        `Entrou no servidor: ${member.joinedAt?.toLocaleDateString("pt-BR") ?? "indisponível"}`,
+        `Cargos: ${roles.length ? roles.join(", ") : "nenhum"}`,
+      ].join("\n"),
+    );
+    return true;
+  }
+
+  if (commandName === "avatar") {
+    const user = interaction.options.getUser("membro") ?? interaction.user;
+    await respond(
+      interaction,
+      `Avatar de ${user.username}: ${user.displayAvatarURL({ size: 1024 })}`,
+    );
+    return true;
+  }
+
+  if (commandName === "uptime") {
+    await respond(interaction, `O processo do Kon está ativo há ${formatUptime(process.uptime())}.`);
+    return true;
+  }
+
+  if (commandName === "membercount") {
+    await respond(interaction, `Este servidor tem ${guild.memberCount} membro(s).`);
+    return true;
+  }
+
+  if (commandName === "roleinfo") {
+    const role = interaction.options.getRole("cargo", true);
+    await respond(
+      interaction,
+      [
+        `**${role.name}**`,
+        `ID: ${role.id}`,
+        `Posição: ${role.position}`,
+        `Cor: #${role.color.toString(16).padStart(6, "0")}`,
+        `Separado na lista: ${role.hoist ? "sim" : "não"}`,
+        `Mencionável: ${role.mentionable ? "sim" : "não"}`,
+      ].join("\n"),
+    );
+    return true;
+  }
+
+  const channel = interaction.options.getChannel("canal", true);
+  await respond(
+    interaction,
+    [
+      `**#${channel.name}**`,
+      `ID: ${channel.id}`,
+      `Tipo: ${channel.constructor.name.replace(/Channel$/, "")}`,
+    ].join("\n"),
+  );
+  return true;
+}
+
 async function handleCommand(interaction: ChatInputCommandInteraction): Promise<void> {
   if (!interaction.guild) {
     await respond(interaction, "Este comando só pode ser usado dentro de um servidor.");
     return;
   }
-  if (interaction.commandName === "ping") {
-    await interaction.reply({ content: "Pong! O Kon está online.", ephemeral: true });
-    return;
-  }
+  if (await handleGeneralCommand(interaction)) return;
   if (!commands.some((command) => command.name === interaction.commandName)) {
     await interaction.reply({
-      content: "Esse comando não está configurado no Kon. Os comandos de moderação disponíveis começam com /warn, /mute e /config.",
+      content: "Esse comando antigo foi removido ou ainda não está disponível.",
       ephemeral: true,
+      allowedMentions: { parse: [] },
     });
     return;
   }
@@ -721,6 +878,9 @@ export function startKonBot(): void {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) {
     logger.warn("DISCORD_BOT_TOKEN is not configured; Kon will stay offline");
+    void persistBotStatus("offline", "token_missing").catch((error: unknown) => {
+      logger.error({ err: error }, "Kon offline status could not be stored");
+    });
     return;
   }
 
@@ -739,9 +899,34 @@ export function startKonBot(): void {
       { botId: readyClient.user.id, guildCount: readyClient.guilds.cache.size },
       "Kon bot connected to Discord",
     );
-    for (const guild of readyClient.guilds.cache.values()) {
-      void syncGuildCommands(guild.id);
-    }
+    void (async () => {
+      await persistBotStatus("online");
+      if (!heartbeatTimer) {
+        heartbeatTimer = setInterval(() => {
+          void persistBotStatus("online").catch((error: unknown) => {
+            logger.error({ err: error }, "Kon bot heartbeat could not be stored");
+          });
+        }, 30_000);
+        heartbeatTimer.unref();
+      }
+      await clearLegacyGlobalCommands();
+      await Promise.all(
+        [...readyClient.guilds.cache.values()].map((guild) =>
+          syncGuildCommands(guild.id),
+        ),
+      );
+    })();
+  });
+
+  client.on(Events.ShardDisconnect, () => {
+    void persistBotStatus("offline").catch((error: unknown) => {
+      logger.error({ err: error }, "Kon disconnected status could not be stored");
+    });
+  });
+  client.on(Events.ShardResume, () => {
+    void persistBotStatus("online").catch((error: unknown) => {
+      logger.error({ err: error }, "Kon resumed status could not be stored");
+    });
   });
 
   client.on(Events.GuildCreate, (guild) => {
@@ -788,7 +973,10 @@ export function startKonBot(): void {
   void client.login(token).catch((error: unknown) => {
     botError = true;
     logger.error({ err: error }, "Kon could not connect to Discord");
+    void persistBotStatus("offline", "gateway_login_failed").catch((statusError: unknown) => {
+      logger.error({ err: statusError }, "Kon login failure status could not be stored");
+    });
   });
 }
 
-export const moderationCommandNames = commands.map((command) => command.name);
+export const konSlashCommandNames = commands.map((command) => command.name);

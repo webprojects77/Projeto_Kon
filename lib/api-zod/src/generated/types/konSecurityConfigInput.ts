@@ -10,6 +10,8 @@ import type { KonProgression } from './konProgression';
 import type { KonScamRules } from './konScamRules';
 
 export interface KonSecurityConfigInput {
+  /** @minimum 1 */
+  expectedRevision?: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;

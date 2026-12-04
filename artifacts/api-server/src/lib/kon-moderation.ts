@@ -7,6 +7,7 @@ import {
 import {
   countRecentScamIncidents,
   countWarningsForRule,
+  createKonAuditEvent,
   createKonIncident,
   getKonConfig,
 } from "./kon-store";
@@ -274,6 +275,19 @@ async function recordIncident(
     expiresAt: details.expiresAt ?? null,
     contentExcerpt: details.excerpt ?? null,
   });
+  await createKonAuditEvent({
+    guildId: guild.id,
+    actorId: details.moderatorId ?? "kon",
+    targetId: member?.id ?? details.targetId ?? null,
+    feature: details.rule === "config" ? "settings" : `moderation.${details.rule}`,
+    action: details.action,
+    summary: details.summary,
+  }).catch((error: unknown) => {
+    logger.error(
+      { err: error, guildId: guild.id, incidentId: id },
+      "Kon audit event could not be stored",
+    );
+  });
   await sendModLog(guild, config, {
     userId: member?.id ?? details.targetId ?? details.moderatorId ?? "unknown",
     rule: details.rule,
@@ -341,6 +355,16 @@ export async function recordDashboardConfigChange(
     clearedAt: null,
     expiresAt: null,
     contentExcerpt: null,
+  });
+  await createKonAuditEvent({
+    guildId,
+    actorId: userId,
+    targetId: userId,
+    feature: "settings",
+    action: "config_update",
+    summary,
+  }).catch((error: unknown) => {
+    logger.error({ err: error, guildId }, "Kon dashboard audit event could not be stored");
   });
 }
 

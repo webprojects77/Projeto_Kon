@@ -8,11 +8,16 @@
 
 export * from './healthStatus';
 export * from './konChannel';
+export * from './konFeaturePermission';
 export * from './konGuild';
+export * from './konGuildPermissions';
+export * from './konGuildPermissionsInput';
 export * from './konIncident';
 export * from './konIncidentSeverity';
 export * from './konLinkRules';
 export * from './konOverview';
+export * from './konPermissionCheck';
+export * from './konPermissionCheckInput';
 export * from './konProgression';
 export * from './konScamRules';
 export * from './konScamRulesHighRiskAction';

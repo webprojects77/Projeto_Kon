@@ -1,16 +1,49 @@
-import { and, desc, eq, gte, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, gt, isNull, or, sql } from "drizzle-orm";
 import {
   db,
+  konAuditEventsTable,
+  konBotServiceStatusTable,
   konGuildSettingsTable,
   konIncidentsTable,
   type InsertKonIncident,
+  type KonBotServiceStatusRow,
   type KonSecurityConfigData,
 } from "@workspace/db";
 import { defaultKonSecurityConfig } from "@workspace/db";
 
-export async function getKonConfig(
+export type KonConfigSnapshot = {
+  config: KonSecurityConfigData;
+  revision: number;
+};
+
+export class KonConfigRevisionConflict extends Error {
+  constructor(public readonly currentRevision: number) {
+    super("The Kon configuration changed since it was loaded.");
+    this.name = "KonConfigRevisionConflict";
+  }
+}
+
+function normalizeConfig(config: KonSecurityConfigData): KonSecurityConfigData {
+  return {
+    ...defaultKonSecurityConfig,
+    ...config,
+    welcome: {
+      ...defaultKonSecurityConfig.welcome,
+      ...config.welcome,
+    },
+    links: { ...defaultKonSecurityConfig.links, ...config.links },
+    scams: { ...defaultKonSecurityConfig.scams, ...config.scams },
+    progression: {
+      ...defaultKonSecurityConfig.progression,
+      ...config.progression,
+    },
+    featurePermissions: config.featurePermissions ?? {},
+  };
+}
+
+export async function getKonConfigSnapshot(
   guildId: string,
-): Promise<KonSecurityConfigData> {
+): Promise<KonConfigSnapshot> {
   const [settings] = await db
     .select()
     .from(konGuildSettingsTable)
@@ -18,40 +51,68 @@ export async function getKonConfig(
     .limit(1);
 
   if (settings) {
-    return {
-      ...defaultKonSecurityConfig,
-      ...settings.config,
-      welcome: {
-        ...defaultKonSecurityConfig.welcome,
-        ...settings.config.welcome,
-      },
-      links: { ...defaultKonSecurityConfig.links, ...settings.config.links },
-      scams: { ...defaultKonSecurityConfig.scams, ...settings.config.scams },
-      progression: {
-        ...defaultKonSecurityConfig.progression,
-        ...settings.config.progression,
-      },
-    };
+    return { config: normalizeConfig(settings.config), revision: settings.revision };
   }
 
   await db
     .insert(konGuildSettingsTable)
     .values({ guildId, config: defaultKonSecurityConfig })
     .onConflictDoNothing();
-  return structuredClone(defaultKonSecurityConfig);
+  const [created] = await db
+    .select()
+    .from(konGuildSettingsTable)
+    .where(eq(konGuildSettingsTable.guildId, guildId))
+    .limit(1);
+  if (!created) throw new Error("Could not initialize Kon settings for this server.");
+  return { config: normalizeConfig(created.config), revision: created.revision };
+}
+
+export async function getKonConfig(
+  guildId: string,
+): Promise<KonSecurityConfigData> {
+  return (await getKonConfigSnapshot(guildId)).config;
 }
 
 export async function saveKonConfig(
   guildId: string,
   config: KonSecurityConfigData,
   updatedBy: string,
+  expectedRevision?: number,
 ): Promise<KonSecurityConfigData> {
+  if (expectedRevision !== undefined) {
+    const updated = await db
+      .update(konGuildSettingsTable)
+      .set({
+        config,
+        updatedBy,
+        updatedAt: new Date(),
+        revision: expectedRevision + 1,
+      })
+      .where(
+        and(
+          eq(konGuildSettingsTable.guildId, guildId),
+          eq(konGuildSettingsTable.revision, expectedRevision),
+        ),
+      )
+      .returning({ guildId: konGuildSettingsTable.guildId });
+    if (updated.length === 0) {
+      const current = await getKonConfigSnapshot(guildId);
+      throw new KonConfigRevisionConflict(current.revision);
+    }
+    return config;
+  }
+
   await db
     .insert(konGuildSettingsTable)
     .values({ guildId, config, updatedBy })
     .onConflictDoUpdate({
       target: konGuildSettingsTable.guildId,
-      set: { config, updatedBy, updatedAt: new Date() },
+      set: {
+        config,
+        updatedBy,
+        updatedAt: new Date(),
+        revision: sql`${konGuildSettingsTable.revision} + 1`,
+      },
     });
   return config;
 }
@@ -64,6 +125,84 @@ export async function createKonIncident(
     .values(incident)
     .returning({ id: konIncidentsTable.id });
   return created.id;
+}
+
+export async function createKonAuditEvent(event: {
+  guildId: string;
+  actorId: string;
+  targetId?: string | null;
+  feature: string;
+  action: string;
+  result?: string;
+  summary: string;
+}): Promise<number> {
+  const [created] = await db
+    .insert(konAuditEventsTable)
+    .values({
+      guildId: event.guildId,
+      actorId: event.actorId,
+      targetId: event.targetId ?? null,
+      feature: event.feature,
+      action: event.action,
+      result: event.result ?? "success",
+      summary: event.summary.slice(0, 1000),
+    })
+    .returning({ id: konAuditEventsTable.id });
+  return created.id;
+}
+
+export async function listKonAuditEvents(
+  guildId: string,
+  limit = 100,
+): Promise<(typeof konAuditEventsTable.$inferSelect)[]> {
+  return db
+    .select()
+    .from(konAuditEventsTable)
+    .where(eq(konAuditEventsTable.guildId, guildId))
+    .orderBy(desc(konAuditEventsTable.createdAt))
+    .limit(Math.min(Math.max(limit, 1), 500));
+}
+
+export async function saveKonBotServiceStatus(status: {
+  status: string;
+  botId: string | null;
+  botName: string | null;
+  guildIds: string[];
+  lastErrorCode?: string | null;
+}): Promise<void> {
+  const now = new Date();
+  await db
+    .insert(konBotServiceStatusTable)
+    .values({
+      serviceId: "kon-bot",
+      status: status.status,
+      botId: status.botId,
+      botName: status.botName,
+      guildIds: status.guildIds,
+      lastSeenAt: now,
+      lastErrorCode: status.lastErrorCode ?? null,
+    })
+    .onConflictDoUpdate({
+      target: konBotServiceStatusTable.serviceId,
+      set: {
+        status: status.status,
+        botId: status.botId,
+        botName: status.botName,
+        guildIds: status.guildIds,
+        lastSeenAt: now,
+        lastErrorCode: status.lastErrorCode ?? null,
+        updatedAt: now,
+      },
+    });
+}
+
+export async function getKonBotServiceStatus(): Promise<KonBotServiceStatusRow | null> {
+  const [status] = await db
+    .select()
+    .from(konBotServiceStatusTable)
+    .where(eq(konBotServiceStatusTable.serviceId, "kon-bot"))
+    .limit(1);
+  return status ?? null;
 }
 
 export async function listKonIncidents(

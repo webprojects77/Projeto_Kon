@@ -121,6 +121,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KonSecurityConfig"
+        "409":
+          description: The settings changed in another session
+  /kon/guilds/{guildId}/permissions:
+    get:
+      operationId: getKonGuildPermissions
+      tags: [kon]
+      summary: Get feature permissions for a guild
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      responses:
+        "200":
+          description: Configured roles allowed to use each feature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonGuildPermissions"
+    put:
+      operationId: updateKonGuildPermissions
+      tags: [kon]
+      summary: Save feature permissions for a guild
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonGuildPermissionsInput"
+      responses:
+        "200":
+          description: Updated feature permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonGuildPermissions"
+        "409":
+          description: The settings changed in another session
+  /kon/guilds/{guildId}/permissions/check:
+    post:
+      operationId: checkKonGuildPermission
+      tags: [kon]
+      summary: Check whether a member can use a feature
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonPermissionCheckInput"
+      responses:
+        "200":
+          description: Permission decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonPermissionCheck"
   /kon/guilds/{guildId}/channels:
     get:
       operationId: getKonGuildChannels
@@ -366,6 +423,9 @@ components:
       properties:
         guildId:
           type: string
+        revision:
+          type: integer
+          minimum: 1
         enabled:
           type: boolean
         logChannelId:
@@ -398,10 +458,13 @@ components:
           maximum: 50
         progression:
           $ref: "#/components/schemas/KonProgression"
-      required: [guildId, enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
+      required: [guildId, revision, enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
     KonSecurityConfigInput:
       type: object
       properties:
+        expectedRevision:
+          type: integer
+          minimum: 1
         enabled:
           type: boolean
         logChannelId:
@@ -435,4 +498,69 @@ components:
         progression:
           $ref: "#/components/schemas/KonProgression"
       required: [enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
+    KonFeaturePermission:
+      type: object
+      properties:
+        feature:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[a-z][a-z0-9_.-]*$"
+        roleIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            pattern: "^[0-9]{5,25}$"
+      required: [feature, roleIds]
+    KonGuildPermissions:
+      type: object
+      properties:
+        guildId:
+          type: string
+        revision:
+          type: integer
+          minimum: 1
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/KonFeaturePermission"
+      required: [guildId, revision, permissions]
+    KonGuildPermissionsInput:
+      type: object
+      properties:
+        expectedRevision:
+          type: integer
+          minimum: 1
+        permissions:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/KonFeaturePermission"
+      required: [expectedRevision, permissions]
+    KonPermissionCheckInput:
+      type: object
+      properties:
+        userId:
+          type: string
+          pattern: "^[0-9]{5,25}$"
+        feature:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[a-z][a-z0-9_.-]*$"
+      required: [userId, feature]
+    KonPermissionCheck:
+      type: object
+      properties:
+        guildId:
+          type: string
+        userId:
+          type: string
+        feature:
+          type: string
+        allowed:
+          type: boolean
+      required: [guildId, userId, feature, allowed]
 

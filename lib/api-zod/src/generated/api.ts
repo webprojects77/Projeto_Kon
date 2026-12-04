@@ -120,6 +120,7 @@ export const GetKonGuildConfigParams = zod.object({
   "guildId": zod.coerce.string().regex(getKonGuildConfigPathGuildIdRegExp)
 })
 
+
 export const getKonGuildConfigResponseScamsMediumTimeoutMinutesMax = 10080;
 
 export const getKonGuildConfigResponseScamsHighTimeoutMinutesMax = 10080;
@@ -138,6 +139,7 @@ export const getKonGuildConfigResponseProgressionTimeoutMinutesMax = 6;
 
 export const GetKonGuildConfigResponse = zod.object({
   "guildId": zod.string(),
+  "revision": zod.number().int().min(1),
   "enabled": zod.boolean(),
   "logChannelId": zod.string().nullable(),
   "moderatorRoleIds": zod.array(zod.string()),
@@ -177,6 +179,7 @@ export const UpdateKonGuildConfigParams = zod.object({
   "guildId": zod.coerce.string().regex(updateKonGuildConfigPathGuildIdRegExp)
 })
 
+
 export const updateKonGuildConfigBodyScamsMediumTimeoutMinutesMax = 10080;
 
 export const updateKonGuildConfigBodyScamsHighTimeoutMinutesMax = 10080;
@@ -194,6 +197,7 @@ export const updateKonGuildConfigBodyProgressionTimeoutMinutesMax = 6;
 
 
 export const UpdateKonGuildConfigBody = zod.object({
+  "expectedRevision": zod.number().int().min(1).optional(),
   "enabled": zod.boolean(),
   "logChannelId": zod.string().nullable(),
   "moderatorRoleIds": zod.array(zod.string()),
@@ -222,6 +226,7 @@ export const UpdateKonGuildConfigBody = zod.object({
 })
 })
 
+
 export const updateKonGuildConfigResponseScamsMediumTimeoutMinutesMax = 10080;
 
 export const updateKonGuildConfigResponseScamsHighTimeoutMinutesMax = 10080;
@@ -240,6 +245,7 @@ export const updateKonGuildConfigResponseProgressionTimeoutMinutesMax = 6;
 
 export const UpdateKonGuildConfigResponse = zod.object({
   "guildId": zod.string(),
+  "revision": zod.number().int().min(1),
   "enabled": zod.boolean(),
   "logChannelId": zod.string().nullable(),
   "moderatorRoleIds": zod.array(zod.string()),
@@ -266,6 +272,116 @@ export const UpdateKonGuildConfigResponse = zod.object({
   "warningExpirationDays": zod.number().int().min(1).max(updateKonGuildConfigResponseProgressionWarningExpirationDaysMax),
   "timeoutMinutes": zod.array(zod.number().int().min(updateKonGuildConfigResponseProgressionTimeoutMinutesItemMin).max(updateKonGuildConfigResponseProgressionTimeoutMinutesItemMax)).min(1).max(updateKonGuildConfigResponseProgressionTimeoutMinutesMax)
 })
+})
+
+
+/**
+ * @summary Get feature permissions for a guild
+ */
+export const getKonGuildPermissionsPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const GetKonGuildPermissionsParams = zod.object({
+  "guildId": zod.coerce.string().regex(getKonGuildPermissionsPathGuildIdRegExp)
+})
+
+
+export const getKonGuildPermissionsResponsePermissionsItemFeatureMax = 64;
+
+
+export const getKonGuildPermissionsResponsePermissionsItemFeatureRegExp = new RegExp('^[a-z][a-z0-9_.-]*$');
+export const getKonGuildPermissionsResponsePermissionsItemRoleIdsItemRegExp = new RegExp('^[0-9]{5,25}$');
+export const getKonGuildPermissionsResponsePermissionsItemRoleIdsMax = 100;
+
+
+
+export const GetKonGuildPermissionsResponse = zod.object({
+  "guildId": zod.string(),
+  "revision": zod.number().int().min(1),
+  "permissions": zod.array(zod.object({
+  "feature": zod.string().min(1).max(getKonGuildPermissionsResponsePermissionsItemFeatureMax).regex(getKonGuildPermissionsResponsePermissionsItemFeatureRegExp),
+  "roleIds": zod.array(zod.string().regex(getKonGuildPermissionsResponsePermissionsItemRoleIdsItemRegExp)).max(getKonGuildPermissionsResponsePermissionsItemRoleIdsMax)
+}))
+})
+
+
+/**
+ * @summary Save feature permissions for a guild
+ */
+export const updateKonGuildPermissionsPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const UpdateKonGuildPermissionsParams = zod.object({
+  "guildId": zod.coerce.string().regex(updateKonGuildPermissionsPathGuildIdRegExp)
+})
+
+
+export const updateKonGuildPermissionsBodyPermissionsItemFeatureMax = 64;
+
+
+export const updateKonGuildPermissionsBodyPermissionsItemFeatureRegExp = new RegExp('^[a-z][a-z0-9_.-]*$');
+export const updateKonGuildPermissionsBodyPermissionsItemRoleIdsItemRegExp = new RegExp('^[0-9]{5,25}$');
+export const updateKonGuildPermissionsBodyPermissionsItemRoleIdsMax = 100;
+
+export const updateKonGuildPermissionsBodyPermissionsMax = 200;
+
+
+
+export const UpdateKonGuildPermissionsBody = zod.object({
+  "expectedRevision": zod.number().int().min(1),
+  "permissions": zod.array(zod.object({
+  "feature": zod.string().min(1).max(updateKonGuildPermissionsBodyPermissionsItemFeatureMax).regex(updateKonGuildPermissionsBodyPermissionsItemFeatureRegExp),
+  "roleIds": zod.array(zod.string().regex(updateKonGuildPermissionsBodyPermissionsItemRoleIdsItemRegExp)).max(updateKonGuildPermissionsBodyPermissionsItemRoleIdsMax)
+})).max(updateKonGuildPermissionsBodyPermissionsMax)
+})
+
+
+export const updateKonGuildPermissionsResponsePermissionsItemFeatureMax = 64;
+
+
+export const updateKonGuildPermissionsResponsePermissionsItemFeatureRegExp = new RegExp('^[a-z][a-z0-9_.-]*$');
+export const updateKonGuildPermissionsResponsePermissionsItemRoleIdsItemRegExp = new RegExp('^[0-9]{5,25}$');
+export const updateKonGuildPermissionsResponsePermissionsItemRoleIdsMax = 100;
+
+
+
+export const UpdateKonGuildPermissionsResponse = zod.object({
+  "guildId": zod.string(),
+  "revision": zod.number().int().min(1),
+  "permissions": zod.array(zod.object({
+  "feature": zod.string().min(1).max(updateKonGuildPermissionsResponsePermissionsItemFeatureMax).regex(updateKonGuildPermissionsResponsePermissionsItemFeatureRegExp),
+  "roleIds": zod.array(zod.string().regex(updateKonGuildPermissionsResponsePermissionsItemRoleIdsItemRegExp)).max(updateKonGuildPermissionsResponsePermissionsItemRoleIdsMax)
+}))
+})
+
+
+/**
+ * @summary Check whether a member can use a feature
+ */
+export const checkKonGuildPermissionPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const CheckKonGuildPermissionParams = zod.object({
+  "guildId": zod.coerce.string().regex(checkKonGuildPermissionPathGuildIdRegExp)
+})
+
+export const checkKonGuildPermissionBodyUserIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const checkKonGuildPermissionBodyFeatureMax = 64;
+
+
+export const checkKonGuildPermissionBodyFeatureRegExp = new RegExp('^[a-z][a-z0-9_.-]*$');
+
+
+export const CheckKonGuildPermissionBody = zod.object({
+  "userId": zod.string().regex(checkKonGuildPermissionBodyUserIdRegExp),
+  "feature": zod.string().min(1).max(checkKonGuildPermissionBodyFeatureMax).regex(checkKonGuildPermissionBodyFeatureRegExp)
+})
+
+export const CheckKonGuildPermissionResponse = zod.object({
+  "guildId": zod.string(),
+  "userId": zod.string(),
+  "feature": zod.string(),
+  "allowed": zod.boolean()
 })
 
 

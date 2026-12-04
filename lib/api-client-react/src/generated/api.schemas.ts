@@ -167,6 +167,8 @@ export interface KonProgression {
 
 export interface KonSecurityConfig {
   guildId: string;
+  /** @minimum 1 */
+  revision: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;
@@ -187,6 +189,8 @@ export interface KonSecurityConfig {
 }
 
 export interface KonSecurityConfigInput {
+  /** @minimum 1 */
+  expectedRevision?: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;
@@ -204,5 +208,51 @@ export interface KonSecurityConfigInput {
      */
   maxEmojis: number;
   progression: KonProgression;
+}
+
+export interface KonFeaturePermission {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     * @pattern ^[a-z][a-z0-9_.-]*$
+     */
+  feature: string;
+  /**
+     * @maxItems 100
+     * @items.pattern ^[0-9]{5,25}$
+     */
+  roleIds: string[];
+}
+
+export interface KonGuildPermissions {
+  guildId: string;
+  /** @minimum 1 */
+  revision: number;
+  permissions: KonFeaturePermission[];
+}
+
+export interface KonGuildPermissionsInput {
+  /** @minimum 1 */
+  expectedRevision: number;
+  /** @maxItems 200 */
+  permissions: KonFeaturePermission[];
+}
+
+export interface KonPermissionCheckInput {
+  /** @pattern ^[0-9]{5,25}$ */
+  userId: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     * @pattern ^[a-z][a-z0-9_.-]*$
+     */
+  feature: string;
+}
+
+export interface KonPermissionCheck {
+  guildId: string;
+  userId: string;
+  feature: string;
+  allowed: boolean;
 }
 

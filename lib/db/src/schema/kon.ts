@@ -17,6 +17,7 @@ export type KonSecurityConfigData = {
   moderatorRoleIds: string[];
   exemptChannelIds: string[];
   includeRelevantContentInLogs: boolean;
+  featurePermissions: Record<string, string[]>;
   welcome: {
     enabled: boolean;
     channelId: string | null;
@@ -60,6 +61,7 @@ export const defaultKonSecurityConfig: KonSecurityConfigData = {
   moderatorRoleIds: [],
   exemptChannelIds: [],
   includeRelevantContentInLogs: false,
+  featurePermissions: {},
   welcome: {
     enabled: false,
     channelId: null,
@@ -92,7 +94,46 @@ export const defaultKonSecurityConfig: KonSecurityConfigData = {
 export const konGuildSettingsTable = pgTable("kon_guild_settings", {
   guildId: text("guild_id").primaryKey(),
   config: jsonb("config").$type<KonSecurityConfigData>().notNull(),
+  revision: integer("revision").notNull().default(1),
   updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const konAuditEventsTable = pgTable(
+  "kon_audit_events",
+  {
+    id: serial("id").primaryKey(),
+    guildId: text("guild_id").notNull(),
+    actorId: text("actor_id").notNull(),
+    targetId: text("target_id"),
+    feature: text("feature").notNull(),
+    action: text("action").notNull(),
+    result: text("result").notNull().default("success"),
+    summary: text("summary").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("kon_audit_guild_created_idx").on(table.guildId, table.createdAt),
+    index("kon_audit_guild_actor_idx").on(table.guildId, table.actorId),
+    index("kon_audit_guild_target_idx").on(table.guildId, table.targetId),
+  ],
+);
+
+export const konBotServiceStatusTable = pgTable("kon_bot_service_status", {
+  serviceId: text("service_id").primaryKey(),
+  status: text("status").notNull(),
+  botId: text("bot_id"),
+  botName: text("bot_name"),
+  guildIds: jsonb("guild_ids").$type<string[]>().notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastErrorCode: text("last_error_code"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()
@@ -156,3 +197,5 @@ export const insertKonIncidentSchema = createInsertSchema(
 export type InsertKonIncident = z.infer<typeof insertKonIncidentSchema>;
 export type KonIncidentRow = typeof konIncidentsTable.$inferSelect;
 export type KonGuildSettingsRow = typeof konGuildSettingsTable.$inferSelect;
+export type KonAuditEventRow = typeof konAuditEventsTable.$inferSelect;
+export type KonBotServiceStatusRow = typeof konBotServiceStatusTable.$inferSelect;

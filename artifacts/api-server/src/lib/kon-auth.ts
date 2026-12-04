@@ -4,6 +4,9 @@ import type { Request, Response } from "express";
 import { db, konWebSessionsTable } from "@workspace/db";
 import { logger } from "./logger";
 import { getKonBotClient } from "./kon-bot";
+import { canUseKonFeature } from "./kon-permissions";
+import { getKonConfig } from "./kon-store";
+import { getKonBotServiceStatus } from "./kon-store";
 
 const SESSION_COOKIE = "kon_session";
 const STATE_COOKIE = "kon_oauth_state";
@@ -95,11 +98,12 @@ export function getDiscordRedirectUri(req: Request): string | null {
   return origin ? `${origin}/api/kon/auth/discord/callback` : null;
 }
 
-export function createDiscordAuthorizationUrl(
+export async function createDiscordAuthorizationUrl(
   req: Request,
   res: Response,
-): string | null {
-  const clientId = getKonBotClient()?.user?.id;
+): Promise<string | null> {
+  const clientId =
+    getKonBotClient()?.user?.id ?? (await getKonBotServiceStatus())?.botId;
   const redirectUri = getDiscordRedirectUri(req);
   if (!clientId || !redirectUri) return null;
 
@@ -168,6 +172,38 @@ export async function canManageGuild(
   return session;
 }
 
+export async function canAccessGuildFeature(
+  req: Request,
+  res: Response,
+  guildId: string,
+  feature: string,
+): Promise<KonDashboardSession | null> {
+  const session = await readKonSession(req);
+  if (!session) {
+    res.status(401).json({ error: "Entre com sua conta Discord para continuar." });
+    return null;
+  }
+  const access = session.guilds.find((guild) => guild.id === guildId);
+  if (!access) {
+    res.status(403).json({ error: "Você não pertence a este servidor." });
+    return null;
+  }
+  if (access.canManage) return session;
+
+  const guild = getKonBotClient()?.guilds.cache.get(guildId);
+  if (!guild) {
+    res.status(403).json({ error: "O Kon precisa estar no servidor para verificar seus cargos." });
+    return null;
+  }
+  const member = await guild.members.fetch(session.user.id).catch(() => null);
+  const config = await getKonConfig(guildId);
+  if (!member || !canUseKonFeature(member, config, feature)) {
+    res.status(403).json({ error: "Seu usuário ou cargo não tem acesso a esta funcionalidade." });
+    return null;
+  }
+  return session;
+}
+
 export function checkSameOrigin(req: Request, res: Response): boolean {
   const origin = req.get("origin");
   const expectedOrigin = getPublicOrigin(req);
@@ -211,7 +247,8 @@ export async function completeDiscordLogin(
   const code = typeof req.query.code === "string" ? req.query.code : null;
   const state = typeof req.query.state === "string" ? req.query.state : null;
   const savedState = cookieValue(req, STATE_COOKIE);
-  const botId = getKonBotClient()?.user?.id;
+  const botId =
+    getKonBotClient()?.user?.id ?? (await getKonBotServiceStatus())?.botId;
   const redirectUri = getDiscordRedirectUri(req);
 
   if (!code || !state || !savedState || state !== savedState || !botId || !redirectUri) {
@@ -263,20 +300,19 @@ export async function completeDiscordLogin(
       owner?: boolean;
       permissions?: string;
     }>;
-    const manageableGuilds: KonDashboardGuild[] = guilds
-      .filter((guild) => {
+    const sessionGuilds: KonDashboardGuild[] = guilds
+      .map((guild) => {
         const permissions = BigInt(guild.permissions ?? "0");
-        return guild.owner === true || (permissions & 40n) !== 0n;
-      })
-      .map((guild) => ({
-        id: guild.id,
-        name: guild.name,
-        iconUrl: guild.icon
-          ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128`
-          : null,
-        owner: guild.owner === true,
-        canManage: true,
-      }));
+        return {
+          id: guild.id,
+          name: guild.name,
+          iconUrl: guild.icon
+            ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128`
+            : null,
+          owner: guild.owner === true,
+          canManage: guild.owner === true || (permissions & 40n) !== 0n,
+        };
+      });
 
     await setSessionCookie(req, res, {
       user: {
@@ -286,7 +322,7 @@ export async function completeDiscordLogin(
           ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128`
           : null,
       },
-      guilds: manageableGuilds,
+      guilds: sessionGuilds,
       exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
     });
     clearState();
