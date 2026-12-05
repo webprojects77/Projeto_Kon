@@ -56,6 +56,14 @@ _Populate as you build — explicit user instructions worth remembering across s
 - Configure a private text channel for logs; it must be hidden from `@everyone` and allow the bot to send embeds.
 - Run API code generation after changing `lib/api-spec/openapi.yaml`.
 
+## KON rebuild checkpoint
+
+- Task #5 is complete: 23 legacy global slash commands were removed; ten working general commands are registered in the two connected servers.
+- Task #6 is complete: additive Drizzle changes are applied to the development database, existing incident history remains, and config revisions, audit events, feature permissions, and bot status heartbeat are wired through the API.
+- Latest verification: full workspace typecheck passed; API `/api/kon/status` reported the bot online in two servers after restart.
+- Next work: Task #7 (moderation, reports, member history, and searchable/exportable audit records).
+- Do not publish until Task #12 validates an always-on bot hosting option.
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details

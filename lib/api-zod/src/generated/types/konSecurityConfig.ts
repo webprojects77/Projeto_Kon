@@ -13,6 +13,11 @@ export interface KonSecurityConfig {
   guildId: string;
   /** @minimum 1 */
   revision: number;
+  /**
+     * @minimum 30
+     * @maximum 3650
+     */
+  historyRetentionDays: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;

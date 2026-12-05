@@ -14,6 +14,29 @@ import {
   CheckKonGuildPermissionResponse,
   GetKonGuildPermissionsParams,
   GetKonGuildPermissionsResponse,
+  SearchKonGuildAuditBody,
+  SearchKonGuildAuditParams,
+  SearchKonGuildAuditResponse,
+  ExportKonGuildAuditBody,
+  ExportKonGuildAuditParams,
+  SearchKonGuildIncidentsBody,
+  SearchKonGuildIncidentsParams,
+  SearchKonGuildIncidentsResponse,
+  SearchKonGuildReportsBody,
+  SearchKonGuildReportsParams,
+  SearchKonGuildReportsResponse,
+  GetKonGuildReportParams,
+  GetKonGuildReportResponse,
+  UpdateKonGuildReportBody,
+  UpdateKonGuildReportParams,
+  UpdateKonGuildReportResponse,
+  GetKonMemberNotesParams,
+  GetKonMemberNotesResponse,
+  CreateKonMemberNoteBody,
+  CreateKonMemberNoteParams,
+  CreateKonMemberNoteResponse,
+  DeleteKonMemberNoteBody,
+  DeleteKonMemberNoteParams,
   GetKonSessionResponse,
   GetKonStatusResponse,
   UpdateKonGuildConfigBody,
@@ -38,12 +61,23 @@ import {
   getKonConfig,
   getKonConfigSnapshot,
   listKonIncidents,
+  createKonAuditEvent,
+  searchKonAuditEvents,
   KonConfigRevisionConflict,
   saveKonConfig,
 } from "../lib/kon-store";
 import { getKonBotClient, getKonBotStatus } from "../lib/kon-bot";
 import { recordDashboardConfigChange } from "../lib/kon-moderation";
 import { canUseKonFeature } from "../lib/kon-permissions";
+import {
+  createMemberNote,
+  getKonReport,
+  listMemberNotes,
+  removeMemberNote,
+  searchKonIncidents,
+  searchKonReports,
+  updateKonReport,
+} from "../lib/kon-moderation-store";
 
 const router: IRouter = Router();
 
@@ -66,6 +100,79 @@ function incidentResponse(row: Awaited<ReturnType<typeof listKonIncidents>>[numb
     expiresAt: row.expiresAt?.toISOString() ?? null,
     contentExcerpt: allowExcerpt ? row.contentExcerpt : null,
   };
+}
+
+function auditResponse(row: Awaited<ReturnType<typeof searchKonAuditEvents>>[number]) {
+  return {
+    id: row.id,
+    guildId: row.guildId,
+    actorId: row.actorId,
+    targetId: row.targetId,
+    feature: row.feature,
+    action: row.action,
+    result: row.result,
+    summary: row.summary,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function reportResponse(
+  row: NonNullable<Awaited<ReturnType<typeof getKonReport>>>,
+) {
+  return {
+    id: row.id,
+    guildId: row.guildId,
+    reporterId: row.reporterId,
+    targetId: row.targetId,
+    channelId: row.channelId,
+    messageId: row.messageId,
+    reason: row.reason,
+    status: row.status,
+    assignedTo: row.assignedTo,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    closedAt: row.closedAt?.toISOString() ?? null,
+    closeSummary: row.closeSummary,
+  };
+}
+
+function memberNoteResponse(
+  row: Awaited<ReturnType<typeof listMemberNotes>>[number],
+) {
+  return {
+    id: row.id,
+    guildId: row.guildId,
+    memberId: row.memberId,
+    authorId: row.authorId,
+    note: row.note,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function auditFilters(body: {
+  actorId?: string;
+  targetId?: string;
+  feature?: string;
+  action?: string;
+  search?: string;
+  from?: Date;
+  to?: Date;
+  limit?: number;
+}) {
+  return {
+    actorId: body.actorId,
+    targetId: body.targetId,
+    feature: body.feature,
+    action: body.action,
+    search: body.search,
+    from: body.from,
+    to: body.to,
+    limit: body.limit,
+  };
+}
+
+function csvCell(value: string | number | null): string {
+  return `"${String(value ?? "").replaceAll('"', '""')}"`;
 }
 
 router.get("/kon/status", async (req, res): Promise<void> => {
@@ -239,6 +346,8 @@ router.put("/kon/guilds/:guildId/config", async (req, res): Promise<void> => {
       params.data.guildId,
       {
         ...configInput,
+        historyRetentionDays:
+          configInput.historyRetentionDays ?? current.config.historyRetentionDays,
         welcome: current.config.welcome,
         featurePermissions: current.config.featurePermissions,
       },
@@ -461,5 +570,367 @@ router.get("/kon/guilds/:guildId/incidents", async (req, res): Promise<void> => 
     ),
   );
 });
+
+router.post(
+  "/kon/guilds/:guildId/audit/search",
+  async (req, res): Promise<void> => {
+    const params = SearchKonGuildAuditParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificador de servidor inválido." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    if (!(await canAccessGuildFeature(req, res, params.data.guildId, "logs"))) return;
+    const body = SearchKonGuildAuditBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Filtros de auditoria inválidos." });
+      return;
+    }
+    const filters = auditFilters(body.data);
+    if (filters.from && Number.isNaN(filters.from.getTime())) {
+      res.status(400).json({ error: "A data inicial é inválida." });
+      return;
+    }
+    if (filters.to && Number.isNaN(filters.to.getTime())) {
+      res.status(400).json({ error: "A data final é inválida." });
+      return;
+    }
+    if (filters.from && filters.to && filters.from > filters.to) {
+      res.status(400).json({ error: "A data inicial deve ser anterior à data final." });
+      return;
+    }
+    const rows = await searchKonAuditEvents(params.data.guildId, filters);
+    res.json(SearchKonGuildAuditResponse.parse(rows.map(auditResponse)));
+  },
+);
+
+router.post(
+  "/kon/guilds/:guildId/audit/export",
+  async (req, res): Promise<void> => {
+    const params = ExportKonGuildAuditParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificador de servidor inválido." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    if (!(await canAccessGuildFeature(req, res, params.data.guildId, "logs"))) return;
+    const body = ExportKonGuildAuditBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Filtros de exportação inválidos." });
+      return;
+    }
+    const filters = auditFilters({ ...body.data, limit: body.data.limit ?? 500 });
+    if (filters.from && Number.isNaN(filters.from.getTime())) {
+      res.status(400).json({ error: "A data inicial é inválida." });
+      return;
+    }
+    if (filters.to && Number.isNaN(filters.to.getTime())) {
+      res.status(400).json({ error: "A data final é inválida." });
+      return;
+    }
+    if (filters.from && filters.to && filters.from > filters.to) {
+      res.status(400).json({ error: "A data inicial deve ser anterior à data final." });
+      return;
+    }
+    const rows = await searchKonAuditEvents(params.data.guildId, filters);
+    const csv = [
+      ["id", "guildId", "actorId", "targetId", "feature", "action", "result", "summary", "createdAt"]
+        .map(csvCell)
+        .join(","),
+      ...rows.map((row) =>
+        [
+          row.id,
+          row.guildId,
+          row.actorId,
+          row.targetId,
+          row.feature,
+          row.action,
+          row.result,
+          row.summary,
+          row.createdAt.toISOString(),
+        ]
+          .map(csvCell)
+          .join(","),
+      ),
+    ].join("\r\n");
+    res
+      .status(200)
+      .type("text/csv")
+      .setHeader(
+        "Content-Disposition",
+        `attachment; filename="kon-audit-${params.data.guildId}.csv"`,
+      )
+      .send(`\uFEFF${csv}`);
+  },
+);
+
+router.post(
+  "/kon/guilds/:guildId/incidents/search",
+  async (req, res): Promise<void> => {
+    const params = SearchKonGuildIncidentsParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificador de servidor inválido." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    if (!(await canAccessGuildFeature(req, res, params.data.guildId, "history.read"))) return;
+    const body = SearchKonGuildIncidentsBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Filtros de histórico inválidos." });
+      return;
+    }
+    const from = body.data.from;
+    const to = body.data.to;
+    if (from && Number.isNaN(from.getTime())) {
+      res.status(400).json({ error: "A data inicial é inválida." });
+      return;
+    }
+    if (to && Number.isNaN(to.getTime())) {
+      res.status(400).json({ error: "A data final é inválida." });
+      return;
+    }
+    if (from && to && from > to) {
+      res.status(400).json({ error: "A data inicial deve ser anterior à data final." });
+      return;
+    }
+    const config = await getKonConfig(params.data.guildId);
+    const rows = await searchKonIncidents(params.data.guildId, {
+      ...body.data,
+      from,
+      to,
+    });
+    res.json(
+      SearchKonGuildIncidentsResponse.parse(
+        rows.map((row) =>
+          incidentResponse(row, config.includeRelevantContentInLogs),
+        ),
+      ),
+    );
+  },
+);
+
+router.post(
+  "/kon/guilds/:guildId/reports/search",
+  async (req, res): Promise<void> => {
+    const params = SearchKonGuildReportsParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificador de servidor inválido." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    if (!(await canAccessGuildFeature(req, res, params.data.guildId, "reports.manage"))) return;
+    const body = SearchKonGuildReportsBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Filtros de denúncias inválidos." });
+      return;
+    }
+    const rows = await searchKonReports(params.data.guildId, body.data);
+    res.json(SearchKonGuildReportsResponse.parse(rows.map(reportResponse)));
+  },
+);
+
+router.get(
+  "/kon/guilds/:guildId/reports/:reportId",
+  async (req, res): Promise<void> => {
+    const params = GetKonGuildReportParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificadores inválidos." });
+      return;
+    }
+    if (!(await canAccessGuildFeature(req, res, params.data.guildId, "reports.manage"))) return;
+    const report = await getKonReport(params.data.guildId, params.data.reportId);
+    if (!report) {
+      res.status(404).json({ error: "Denúncia não encontrada." });
+      return;
+    }
+    res.json(GetKonGuildReportResponse.parse(reportResponse(report)));
+  },
+);
+
+router.patch(
+  "/kon/guilds/:guildId/reports/:reportId",
+  async (req, res): Promise<void> => {
+    const params = UpdateKonGuildReportParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificadores inválidos." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    const session = await canAccessGuildFeature(
+      req,
+      res,
+      params.data.guildId,
+      "reports.manage",
+    );
+    if (!session) return;
+    const body = UpdateKonGuildReportBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Alteração de denúncia inválida." });
+      return;
+    }
+    const current = await getKonReport(params.data.guildId, params.data.reportId);
+    if (!current) {
+      res.status(404).json({ error: "Denúncia não encontrada." });
+      return;
+    }
+    if (body.data.status === "assigned" && !body.data.assignedTo) {
+      res.status(400).json({ error: "Informe o moderador responsável." });
+      return;
+    }
+    if (body.data.status === "closed" && !body.data.closeSummary?.trim()) {
+      res.status(400).json({ error: "Informe o resumo de encerramento." });
+      return;
+    }
+    if (body.data.assignedTo) {
+      const guild = getKonBotClient()?.guilds.cache.get(params.data.guildId);
+      const member = await guild?.members.fetch(body.data.assignedTo).catch(() => null);
+      if (!member) {
+        res.status(400).json({ error: "O moderador indicado não pertence ao servidor ou o Kon está offline." });
+        return;
+      }
+    }
+    const update: {
+      status?: string;
+      assignedTo?: string | null;
+      closedAt?: Date | null;
+      closeSummary?: string | null;
+    } = {};
+    if (body.data.status) {
+      update.status = body.data.status;
+      if (body.data.status === "closed") {
+        update.closedAt = new Date();
+        update.closeSummary = body.data.closeSummary!.trim();
+      } else if (body.data.status === "open") {
+        update.closedAt = null;
+        update.closeSummary = null;
+      }
+    }
+    if (body.data.assignedTo !== undefined) {
+      update.assignedTo = body.data.assignedTo;
+    }
+    if (body.data.status === "open" && body.data.assignedTo === undefined) {
+      update.assignedTo = null;
+    }
+    await updateKonReport(params.data.guildId, params.data.reportId, update);
+    const updated = await getKonReport(params.data.guildId, params.data.reportId);
+    if (!updated) {
+      res.status(404).json({ error: "Denúncia não encontrada." });
+      return;
+    }
+    await createKonAuditEvent({
+      guildId: params.data.guildId,
+      actorId: session.user.id,
+      targetId: updated.targetId,
+      feature: "reports",
+      action: "report_updated",
+      summary: `Denúncia #${updated.id} atualizada para ${updated.status}.`,
+    });
+    res.json(UpdateKonGuildReportResponse.parse(reportResponse(updated)));
+  },
+);
+
+router.get(
+  "/kon/guilds/:guildId/members/:userId/notes",
+  async (req, res): Promise<void> => {
+    const params = GetKonMemberNotesParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificadores inválidos." });
+      return;
+    }
+    if (!(await canAccessGuildFeature(req, res, params.data.guildId, "notes"))) return;
+    const rows = await listMemberNotes(params.data.guildId, params.data.userId);
+    res.json(GetKonMemberNotesResponse.parse(rows.map(memberNoteResponse)));
+  },
+);
+
+router.post(
+  "/kon/guilds/:guildId/members/:userId/notes",
+  async (req, res): Promise<void> => {
+    const params = CreateKonMemberNoteParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificadores inválidos." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    const session = await canAccessGuildFeature(
+      req,
+      res,
+      params.data.guildId,
+      "notes",
+    );
+    if (!session) return;
+    const body = CreateKonMemberNoteBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "O texto da nota é inválido." });
+      return;
+    }
+    const guild = getKonBotClient()?.guilds.cache.get(params.data.guildId);
+    const member = await guild?.members.fetch(params.data.userId).catch(() => null);
+    if (!member) {
+      res.status(409).json({ error: "O Kon precisa estar no servidor e o membro precisa estar presente." });
+      return;
+    }
+    const note = await createMemberNote({
+      guildId: params.data.guildId,
+      memberId: params.data.userId,
+      authorId: session.user.id,
+      note: body.data.note,
+    });
+    await createKonAuditEvent({
+      guildId: params.data.guildId,
+      actorId: session.user.id,
+      targetId: params.data.userId,
+      feature: "notes",
+      action: "note_added",
+      summary: `Nota interna #${note.id} adicionada pelo painel.`,
+    });
+    res.status(201).json(
+      CreateKonMemberNoteResponse.parse(memberNoteResponse(note)),
+    );
+  },
+);
+
+router.delete(
+  "/kon/guilds/:guildId/notes/:noteId",
+  async (req, res): Promise<void> => {
+    const params = DeleteKonMemberNoteParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificadores inválidos." });
+      return;
+    }
+    if (!checkSameOrigin(req, res)) return;
+    const session = await canAccessGuildFeature(
+      req,
+      res,
+      params.data.guildId,
+      "notes",
+    );
+    if (!session) return;
+    const body = DeleteKonMemberNoteBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Informe o motivo da remoção." });
+      return;
+    }
+    const removed = await removeMemberNote(
+      params.data.guildId,
+      params.data.noteId,
+      session.user.id,
+      body.data.reason,
+    );
+    if (!removed) {
+      res.status(404).json({ error: "Nota ativa não encontrada." });
+      return;
+    }
+    await createKonAuditEvent({
+      guildId: params.data.guildId,
+      actorId: session.user.id,
+      targetId: null,
+      feature: "notes",
+      action: "note_removed",
+      summary: `Nota interna #${params.data.noteId} removida pelo painel; motivo registrado.`,
+    });
+    res.sendStatus(204);
+  },
+);
 
 export default router;

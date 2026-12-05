@@ -21,13 +21,22 @@ import type {
 
 import type {
   HealthStatus,
+  KonAuditEvent,
+  KonAuditFiltersInput,
   KonChannel,
   KonGuildPermissions,
   KonGuildPermissionsInput,
   KonIncident,
+  KonIncidentFiltersInput,
+  KonMemberNote,
+  KonMemberNoteInput,
+  KonMemberNoteRemovalInput,
   KonOverview,
   KonPermissionCheck,
   KonPermissionCheckInput,
+  KonReport,
+  KonReportFiltersInput,
+  KonReportUpdateInput,
   KonSecurityConfig,
   KonSecurityConfigInput,
   KonSession,
@@ -1172,4 +1181,797 @@ export function useGetKonGuildIncidents<TData = Awaited<ReturnType<typeof getKon
 
 
 
+
+export const getSearchKonGuildAuditUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/audit/search`
+}
+
+/**
+ * @summary Search guild moderation and administrative audit events
+ */
+export const searchKonGuildAudit = async (guildId: string,
+    konAuditFiltersInput: KonAuditFiltersInput, options?: Parameters<typeof customFetch>[1]): Promise<KonAuditEvent[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonAuditEvent[]>(getSearchKonGuildAuditUrl(guildId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konAuditFiltersInput)
+  }
+);}
+
+
+
+
+
+export const getSearchKonGuildAuditMutationKey = () => ['searchKonGuildAudit'] as const;
+
+export const getSearchKonGuildAuditMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildAudit>>, TError,SearchKonGuildAuditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildAudit>>, TError,SearchKonGuildAuditMutationVariables, TContext> => {
+
+const mutationKey = getSearchKonGuildAuditMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchKonGuildAudit>>, SearchKonGuildAuditMutationVariables> = (props) => {
+          const {guildId,data} = props ?? {};
+
+          return  searchKonGuildAudit(guildId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchKonGuildAuditMutationResult = NonNullable<Awaited<ReturnType<typeof searchKonGuildAudit>>>
+    export type SearchKonGuildAuditMutationBody = BodyType<KonAuditFiltersInput>
+    export type SearchKonGuildAuditMutationError = ErrorType<unknown>
+    export type SearchKonGuildAuditMutationVariables = {guildId: string;data: BodyType<KonAuditFiltersInput>}
+
+    /**
+ * @summary Search guild moderation and administrative audit events
+ */
+export const useSearchKonGuildAudit = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildAudit>>, TError,SearchKonGuildAuditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof searchKonGuildAudit>>,
+        TError,
+        SearchKonGuildAuditMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchKonGuildAuditMutationOptions(options));
+    }
+
+export const getExportKonGuildAuditUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/audit/export`
+}
+
+/**
+ * @summary Export filtered guild audit records as CSV
+ */
+export const exportKonGuildAudit = async (guildId: string,
+    konAuditFiltersInput: KonAuditFiltersInput, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<string>(getExportKonGuildAuditUrl(guildId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konAuditFiltersInput)
+  }
+);}
+
+
+
+
+
+export const getExportKonGuildAuditMutationKey = () => ['exportKonGuildAudit'] as const;
+
+export const getExportKonGuildAuditMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportKonGuildAudit>>, TError,ExportKonGuildAuditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportKonGuildAudit>>, TError,ExportKonGuildAuditMutationVariables, TContext> => {
+
+const mutationKey = getExportKonGuildAuditMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportKonGuildAudit>>, ExportKonGuildAuditMutationVariables> = (props) => {
+          const {guildId,data} = props ?? {};
+
+          return  exportKonGuildAudit(guildId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportKonGuildAuditMutationResult = NonNullable<Awaited<ReturnType<typeof exportKonGuildAudit>>>
+    export type ExportKonGuildAuditMutationBody = BodyType<KonAuditFiltersInput>
+    export type ExportKonGuildAuditMutationError = ErrorType<unknown>
+    export type ExportKonGuildAuditMutationVariables = {guildId: string;data: BodyType<KonAuditFiltersInput>}
+
+    /**
+ * @summary Export filtered guild audit records as CSV
+ */
+export const useExportKonGuildAudit = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportKonGuildAudit>>, TError,ExportKonGuildAuditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof exportKonGuildAudit>>,
+        TError,
+        ExportKonGuildAuditMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportKonGuildAuditMutationOptions(options));
+    }
+
+export const getSearchKonGuildIncidentsUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/incidents/search`
+}
+
+/**
+ * @summary Search moderation incidents for a guild
+ */
+export const searchKonGuildIncidents = async (guildId: string,
+    konIncidentFiltersInput: KonIncidentFiltersInput, options?: Parameters<typeof customFetch>[1]): Promise<KonIncident[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonIncident[]>(getSearchKonGuildIncidentsUrl(guildId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konIncidentFiltersInput)
+  }
+);}
+
+
+
+
+
+export const getSearchKonGuildIncidentsMutationKey = () => ['searchKonGuildIncidents'] as const;
+
+export const getSearchKonGuildIncidentsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildIncidents>>, TError,SearchKonGuildIncidentsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildIncidents>>, TError,SearchKonGuildIncidentsMutationVariables, TContext> => {
+
+const mutationKey = getSearchKonGuildIncidentsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchKonGuildIncidents>>, SearchKonGuildIncidentsMutationVariables> = (props) => {
+          const {guildId,data} = props ?? {};
+
+          return  searchKonGuildIncidents(guildId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchKonGuildIncidentsMutationResult = NonNullable<Awaited<ReturnType<typeof searchKonGuildIncidents>>>
+    export type SearchKonGuildIncidentsMutationBody = BodyType<KonIncidentFiltersInput>
+    export type SearchKonGuildIncidentsMutationError = ErrorType<unknown>
+    export type SearchKonGuildIncidentsMutationVariables = {guildId: string;data: BodyType<KonIncidentFiltersInput>}
+
+    /**
+ * @summary Search moderation incidents for a guild
+ */
+export const useSearchKonGuildIncidents = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildIncidents>>, TError,SearchKonGuildIncidentsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof searchKonGuildIncidents>>,
+        TError,
+        SearchKonGuildIncidentsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchKonGuildIncidentsMutationOptions(options));
+    }
+
+export const getSearchKonGuildReportsUrl = (guildId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/reports/search`
+}
+
+/**
+ * @summary Search submitted reports
+ */
+export const searchKonGuildReports = async (guildId: string,
+    konReportFiltersInput: KonReportFiltersInput, options?: Parameters<typeof customFetch>[1]): Promise<KonReport[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonReport[]>(getSearchKonGuildReportsUrl(guildId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konReportFiltersInput)
+  }
+);}
+
+
+
+
+
+export const getSearchKonGuildReportsMutationKey = () => ['searchKonGuildReports'] as const;
+
+export const getSearchKonGuildReportsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildReports>>, TError,SearchKonGuildReportsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildReports>>, TError,SearchKonGuildReportsMutationVariables, TContext> => {
+
+const mutationKey = getSearchKonGuildReportsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchKonGuildReports>>, SearchKonGuildReportsMutationVariables> = (props) => {
+          const {guildId,data} = props ?? {};
+
+          return  searchKonGuildReports(guildId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchKonGuildReportsMutationResult = NonNullable<Awaited<ReturnType<typeof searchKonGuildReports>>>
+    export type SearchKonGuildReportsMutationBody = BodyType<KonReportFiltersInput>
+    export type SearchKonGuildReportsMutationError = ErrorType<unknown>
+    export type SearchKonGuildReportsMutationVariables = {guildId: string;data: BodyType<KonReportFiltersInput>}
+
+    /**
+ * @summary Search submitted reports
+ */
+export const useSearchKonGuildReports = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchKonGuildReports>>, TError,SearchKonGuildReportsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof searchKonGuildReports>>,
+        TError,
+        SearchKonGuildReportsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchKonGuildReportsMutationOptions(options));
+    }
+
+export const getGetKonGuildReportUrl = (guildId: string,
+    reportId: number,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/reports/${reportId}`
+}
+
+/**
+ * @summary Get a report
+ */
+export const getKonGuildReport = async (guildId: string,
+    reportId: number, options?: Parameters<typeof customFetch>[1]): Promise<KonReport> => {
+
+  return customFetch<KonReport>(getGetKonGuildReportUrl(guildId,reportId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetKonGuildReportQueryKey = (guildId: string,
+    reportId: number,) => {
+    return [
+    `/api/kon/guilds/${guildId}/reports/${reportId}`
+    ] as const;
+    }
+
+
+export const getGetKonGuildReportQueryOptions = <TData = Awaited<ReturnType<typeof getKonGuildReport>>, TError = ErrorType<void>>(guildId: string,
+    reportId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKonGuildReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetKonGuildReportQueryKey(guildId,reportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getKonGuildReport>>> = ({ signal }) => getKonGuildReport(guildId,reportId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: guildId !== null && guildId !== undefined && reportId !== null && reportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKonGuildReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetKonGuildReportQueryResult = NonNullable<Awaited<ReturnType<typeof getKonGuildReport>>>
+export type GetKonGuildReportQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a report
+ */
+
+export function useGetKonGuildReport<TData = Awaited<ReturnType<typeof getKonGuildReport>>, TError = ErrorType<void>>(
+ guildId: string,
+    reportId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKonGuildReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetKonGuildReportQueryOptions(guildId,reportId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateKonGuildReportUrl = (guildId: string,
+    reportId: number,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/reports/${reportId}`
+}
+
+/**
+ * @summary Assign or close a report
+ */
+export const updateKonGuildReport = async (guildId: string,
+    reportId: number,
+    konReportUpdateInput: KonReportUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<KonReport> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonReport>(getUpdateKonGuildReportUrl(guildId,reportId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konReportUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateKonGuildReportMutationKey = () => ['updateKonGuildReport'] as const;
+
+export const getUpdateKonGuildReportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildReport>>, TError,UpdateKonGuildReportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildReport>>, TError,UpdateKonGuildReportMutationVariables, TContext> => {
+
+const mutationKey = getUpdateKonGuildReportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateKonGuildReport>>, UpdateKonGuildReportMutationVariables> = (props) => {
+          const {guildId,reportId,data} = props ?? {};
+
+          return  updateKonGuildReport(guildId,reportId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateKonGuildReportMutationResult = NonNullable<Awaited<ReturnType<typeof updateKonGuildReport>>>
+    export type UpdateKonGuildReportMutationBody = BodyType<KonReportUpdateInput>
+    export type UpdateKonGuildReportMutationError = ErrorType<void>
+    export type UpdateKonGuildReportMutationVariables = {guildId: string;reportId: number;data: BodyType<KonReportUpdateInput>}
+
+    /**
+ * @summary Assign or close a report
+ */
+export const useUpdateKonGuildReport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKonGuildReport>>, TError,UpdateKonGuildReportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateKonGuildReport>>,
+        TError,
+        UpdateKonGuildReportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateKonGuildReportMutationOptions(options));
+    }
+
+export const getGetKonMemberNotesUrl = (guildId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/members/${userId}/notes`
+}
+
+/**
+ * @summary List a member's internal notes
+ */
+export const getKonMemberNotes = async (guildId: string,
+    userId: string, options?: Parameters<typeof customFetch>[1]): Promise<KonMemberNote[]> => {
+
+  return customFetch<KonMemberNote[]>(getGetKonMemberNotesUrl(guildId,userId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetKonMemberNotesQueryKey = (guildId: string,
+    userId: string,) => {
+    return [
+    `/api/kon/guilds/${guildId}/members/${userId}/notes`
+    ] as const;
+    }
+
+
+export const getGetKonMemberNotesQueryOptions = <TData = Awaited<ReturnType<typeof getKonMemberNotes>>, TError = ErrorType<unknown>>(guildId: string,
+    userId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKonMemberNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetKonMemberNotesQueryKey(guildId,userId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getKonMemberNotes>>> = ({ signal }) => getKonMemberNotes(guildId,userId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: guildId !== null && guildId !== undefined && userId !== null && userId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKonMemberNotes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetKonMemberNotesQueryResult = NonNullable<Awaited<ReturnType<typeof getKonMemberNotes>>>
+export type GetKonMemberNotesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List a member's internal notes
+ */
+
+export function useGetKonMemberNotes<TData = Awaited<ReturnType<typeof getKonMemberNotes>>, TError = ErrorType<unknown>>(
+ guildId: string,
+    userId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKonMemberNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetKonMemberNotesQueryOptions(guildId,userId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateKonMemberNoteUrl = (guildId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/members/${userId}/notes`
+}
+
+/**
+ * @summary Add an internal note to a member
+ */
+export const createKonMemberNote = async (guildId: string,
+    userId: string,
+    konMemberNoteInput: KonMemberNoteInput, options?: Parameters<typeof customFetch>[1]): Promise<KonMemberNote> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KonMemberNote>(getCreateKonMemberNoteUrl(guildId,userId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konMemberNoteInput)
+  }
+);}
+
+
+
+
+
+export const getCreateKonMemberNoteMutationKey = () => ['createKonMemberNote'] as const;
+
+export const getCreateKonMemberNoteMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKonMemberNote>>, TError,CreateKonMemberNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createKonMemberNote>>, TError,CreateKonMemberNoteMutationVariables, TContext> => {
+
+const mutationKey = getCreateKonMemberNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createKonMemberNote>>, CreateKonMemberNoteMutationVariables> = (props) => {
+          const {guildId,userId,data} = props ?? {};
+
+          return  createKonMemberNote(guildId,userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateKonMemberNoteMutationResult = NonNullable<Awaited<ReturnType<typeof createKonMemberNote>>>
+    export type CreateKonMemberNoteMutationBody = BodyType<KonMemberNoteInput>
+    export type CreateKonMemberNoteMutationError = ErrorType<unknown>
+    export type CreateKonMemberNoteMutationVariables = {guildId: string;userId: string;data: BodyType<KonMemberNoteInput>}
+
+    /**
+ * @summary Add an internal note to a member
+ */
+export const useCreateKonMemberNote = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKonMemberNote>>, TError,CreateKonMemberNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createKonMemberNote>>,
+        TError,
+        CreateKonMemberNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateKonMemberNoteMutationOptions(options));
+    }
+
+export const getDeleteKonMemberNoteUrl = (guildId: string,
+    noteId: number,) => {
+
+
+
+
+  return `/api/kon/guilds/${guildId}/notes/${noteId}`
+}
+
+/**
+ * @summary Remove an internal note
+ */
+export const deleteKonMemberNote = async (guildId: string,
+    noteId: number,
+    konMemberNoteRemovalInput: KonMemberNoteRemovalInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getDeleteKonMemberNoteUrl(guildId,noteId),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(konMemberNoteRemovalInput)
+  }
+);}
+
+
+
+
+
+export const getDeleteKonMemberNoteMutationKey = () => ['deleteKonMemberNote'] as const;
+
+export const getDeleteKonMemberNoteMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteKonMemberNote>>, TError,DeleteKonMemberNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteKonMemberNote>>, TError,DeleteKonMemberNoteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteKonMemberNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteKonMemberNote>>, DeleteKonMemberNoteMutationVariables> = (props) => {
+          const {guildId,noteId,data} = props ?? {};
+
+          return  deleteKonMemberNote(guildId,noteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteKonMemberNoteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteKonMemberNote>>>
+    export type DeleteKonMemberNoteMutationBody = BodyType<KonMemberNoteRemovalInput>
+    export type DeleteKonMemberNoteMutationError = ErrorType<unknown>
+    export type DeleteKonMemberNoteMutationVariables = {guildId: string;noteId: number;data: BodyType<KonMemberNoteRemovalInput>}
+
+    /**
+ * @summary Remove an internal note
+ */
+export const useDeleteKonMemberNote = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteKonMemberNote>>, TError,DeleteKonMemberNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteKonMemberNote>>,
+        TError,
+        DeleteKonMemberNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteKonMemberNoteMutationOptions(options));
+    }
 

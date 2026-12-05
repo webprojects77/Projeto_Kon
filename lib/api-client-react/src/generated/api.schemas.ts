@@ -86,6 +86,166 @@ export interface KonIncident {
   contentExcerpt: string | null;
 }
 
+export interface KonAuditEvent {
+  id: number;
+  guildId: string;
+  actorId: string;
+  /** @nullable */
+  targetId: string | null;
+  feature: string;
+  action: string;
+  result: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface KonAuditFiltersInput {
+  /** @pattern ^[0-9]{5,25}$ */
+  actorId?: string;
+  /** @pattern ^[0-9]{5,25}$ */
+  targetId?: string;
+  /** @maxLength 64 */
+  feature?: string;
+  /** @maxLength 64 */
+  action?: string;
+  /** @maxLength 100 */
+  search?: string;
+  from?: string;
+  to?: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  limit?: number;
+}
+
+export type KonIncidentFiltersInputSeverity = typeof KonIncidentFiltersInputSeverity[keyof typeof KonIncidentFiltersInputSeverity];
+
+
+export const KonIncidentFiltersInputSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  manual: 'manual',
+} as const;
+
+export interface KonIncidentFiltersInput {
+  /** @pattern ^[0-9]{5,25}$ */
+  userId?: string;
+  /** @maxLength 64 */
+  rule?: string;
+  severity?: KonIncidentFiltersInputSeverity;
+  /** @maxLength 100 */
+  search?: string;
+  from?: string;
+  to?: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  limit?: number;
+}
+
+export type KonReportStatus = typeof KonReportStatus[keyof typeof KonReportStatus];
+
+
+export const KonReportStatus = {
+  open: 'open',
+  assigned: 'assigned',
+  closed: 'closed',
+} as const;
+
+export interface KonReport {
+  id: number;
+  guildId: string;
+  reporterId: string;
+  /** @nullable */
+  targetId: string | null;
+  /** @nullable */
+  channelId: string | null;
+  /** @nullable */
+  messageId: string | null;
+  reason: string;
+  status: KonReportStatus;
+  /** @nullable */
+  assignedTo: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  closedAt: string | null;
+  /** @nullable */
+  closeSummary: string | null;
+}
+
+export type KonReportFiltersInputStatus = typeof KonReportFiltersInputStatus[keyof typeof KonReportFiltersInputStatus];
+
+
+export const KonReportFiltersInputStatus = {
+  open: 'open',
+  assigned: 'assigned',
+  closed: 'closed',
+} as const;
+
+export interface KonReportFiltersInput {
+  status?: KonReportFiltersInputStatus;
+  /** @maxLength 100 */
+  search?: string;
+  /** @pattern ^[0-9]{5,25}$ */
+  targetId?: string;
+  /** @pattern ^[0-9]{5,25}$ */
+  assignedTo?: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  limit?: number;
+}
+
+export type KonReportUpdateInputStatus = typeof KonReportUpdateInputStatus[keyof typeof KonReportUpdateInputStatus];
+
+
+export const KonReportUpdateInputStatus = {
+  open: 'open',
+  assigned: 'assigned',
+  closed: 'closed',
+} as const;
+
+export interface KonReportUpdateInput {
+  status?: KonReportUpdateInputStatus;
+  /**
+     * @nullable
+     * @pattern ^[0-9]{5,25}$
+     */
+  assignedTo?: string | null;
+  /** @maxLength 500 */
+  closeSummary?: string;
+}
+
+export interface KonMemberNote {
+  id: number;
+  guildId: string;
+  memberId: string;
+  authorId: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface KonMemberNoteInput {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  note: string;
+}
+
+export interface KonMemberNoteRemovalInput {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  reason: string;
+}
+
 export interface KonOverview {
   guildId: string;
   guildName: string;
@@ -169,6 +329,11 @@ export interface KonSecurityConfig {
   guildId: string;
   /** @minimum 1 */
   revision: number;
+  /**
+     * @minimum 30
+     * @maximum 3650
+     */
+  historyRetentionDays: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;
@@ -191,6 +356,11 @@ export interface KonSecurityConfig {
 export interface KonSecurityConfigInput {
   /** @minimum 1 */
   expectedRevision?: number;
+  /**
+     * @minimum 30
+     * @maximum 3650
+     */
+  historyRetentionDays?: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;

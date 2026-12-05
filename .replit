@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -29,3 +29,6 @@ localPort = 8081
 [[ports]]
 localPort = 24164
 externalPort = 80
+
+[nix]
+channel = "stable-25_05"

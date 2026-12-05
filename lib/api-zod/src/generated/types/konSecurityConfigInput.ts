@@ -12,6 +12,11 @@ import type { KonScamRules } from './konScamRules';
 export interface KonSecurityConfigInput {
   /** @minimum 1 */
   expectedRevision?: number;
+  /**
+     * @minimum 30
+     * @maximum 3650
+     */
+  historyRetentionDays?: number;
   enabled: boolean;
   /** @nullable */
   logChannelId: string | null;

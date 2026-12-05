@@ -4,6 +4,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -18,6 +19,7 @@ export type KonSecurityConfigData = {
   exemptChannelIds: string[];
   includeRelevantContentInLogs: boolean;
   featurePermissions: Record<string, string[]>;
+  historyRetentionDays: number;
   welcome: {
     enabled: boolean;
     channelId: string | null;
@@ -62,6 +64,7 @@ export const defaultKonSecurityConfig: KonSecurityConfigData = {
   exemptChannelIds: [],
   includeRelevantContentInLogs: false,
   featurePermissions: {},
+  historyRetentionDays: 365,
   welcome: {
     enabled: false,
     channelId: null,
@@ -139,6 +142,108 @@ export const konBotServiceStatusTable = pgTable("kon_bot_service_status", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+export const konMemberNotesTable = pgTable(
+  "kon_member_notes",
+  {
+    id: serial("id").primaryKey(),
+    guildId: text("guild_id").notNull(),
+    memberId: text("member_id").notNull(),
+    authorId: text("author_id").notNull(),
+    note: text("note").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removedBy: text("removed_by"),
+    removeReason: text("remove_reason"),
+  },
+  (table) => [
+    index("kon_member_notes_guild_member_created_idx").on(
+      table.guildId,
+      table.memberId,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const konReportsTable = pgTable(
+  "kon_reports",
+  {
+    id: serial("id").primaryKey(),
+    guildId: text("guild_id").notNull(),
+    reporterId: text("reporter_id").notNull(),
+    targetId: text("target_id"),
+    channelId: text("channel_id"),
+    messageId: text("message_id"),
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("open"),
+    assignedTo: text("assigned_to"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closeSummary: text("close_summary"),
+  },
+  (table) => [
+    index("kon_reports_guild_status_created_idx").on(
+      table.guildId,
+      table.status,
+      table.createdAt,
+    ),
+    index("kon_reports_guild_target_idx").on(table.guildId, table.targetId),
+  ],
+);
+
+export const konScheduledActionsTable = pgTable(
+  "kon_scheduled_actions",
+  {
+    id: serial("id").primaryKey(),
+    guildId: text("guild_id").notNull(),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    runAt: timestamp("run_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    lastError: text("last_error"),
+  },
+  (table) => [
+    index("kon_scheduled_actions_due_idx").on(table.status, table.runAt),
+    index("kon_scheduled_actions_guild_idx").on(table.guildId, table.createdAt),
+  ],
+);
+
+export const konChannelLocksTable = pgTable(
+  "kon_channel_locks",
+  {
+    guildId: text("guild_id").notNull(),
+    channelId: text("channel_id").notNull(),
+    originalSendMessages: text("original_send_messages").notNull(),
+    lockedBy: text("locked_by").notNull(),
+    lockedAt: timestamp("locked_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "kon_channel_locks_pk",
+      columns: [table.guildId, table.channelId],
+    }),
+  ],
+);
 
 export const konWebSessionsTable = pgTable(
   "kon_web_sessions",

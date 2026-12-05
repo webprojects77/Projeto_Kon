@@ -22,10 +22,16 @@ import {
 } from "./kon-store";
 import { inspectKonMessage, recordManualAction } from "./kon-moderation";
 import { logger } from "./logger";
+import {
+  handleModerationCommand,
+  moderationCommandDefinitions,
+  processDueKonActions,
+} from "./kon-moderation-commands";
 
 let client: Client | null = null;
 let botError = false;
 let heartbeatTimer: NodeJS.Timeout | null = null;
+let scheduledActionTimer: NodeJS.Timeout | null = null;
 
 const commands = [
   new SlashCommandBuilder()
@@ -80,7 +86,7 @@ const commands = [
       option.setName("canal").setDescription("Canal do servidor").setRequired(true),
     )
     .setDefaultMemberPermissions(null),
-].map((command) => command.toJSON());
+].map((command) => command.toJSON()).concat(moderationCommandDefinitions);
 
 const botStartedAt = Date.now();
 
@@ -697,6 +703,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     return;
   }
   if (await handleGeneralCommand(interaction)) return;
+  if (await handleModerationCommand(interaction, client)) return;
   if (!commands.some((command) => command.name === interaction.commandName)) {
     await interaction.reply({
       content: "Esse comando antigo foi removido ou ainda não está disponível.",
@@ -908,6 +915,13 @@ export function startKonBot(): void {
           });
         }, 30_000);
         heartbeatTimer.unref();
+      }
+      if (!scheduledActionTimer) {
+        void processDueKonActions(readyClient);
+        scheduledActionTimer = setInterval(() => {
+          void processDueKonActions(readyClient);
+        }, 15_000);
+        scheduledActionTimer.unref();
       }
       await clearLegacyGlobalCommands();
       await Promise.all(

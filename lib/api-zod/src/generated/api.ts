@@ -121,6 +121,9 @@ export const GetKonGuildConfigParams = zod.object({
 })
 
 
+export const getKonGuildConfigResponseHistoryRetentionDaysMin = 30;
+export const getKonGuildConfigResponseHistoryRetentionDaysMax = 3650;
+
 export const getKonGuildConfigResponseScamsMediumTimeoutMinutesMax = 10080;
 
 export const getKonGuildConfigResponseScamsHighTimeoutMinutesMax = 10080;
@@ -140,6 +143,7 @@ export const getKonGuildConfigResponseProgressionTimeoutMinutesMax = 6;
 export const GetKonGuildConfigResponse = zod.object({
   "guildId": zod.string(),
   "revision": zod.number().int().min(1),
+  "historyRetentionDays": zod.number().int().min(getKonGuildConfigResponseHistoryRetentionDaysMin).max(getKonGuildConfigResponseHistoryRetentionDaysMax),
   "enabled": zod.boolean(),
   "logChannelId": zod.string().nullable(),
   "moderatorRoleIds": zod.array(zod.string()),
@@ -180,6 +184,9 @@ export const UpdateKonGuildConfigParams = zod.object({
 })
 
 
+export const updateKonGuildConfigBodyHistoryRetentionDaysMin = 30;
+export const updateKonGuildConfigBodyHistoryRetentionDaysMax = 3650;
+
 export const updateKonGuildConfigBodyScamsMediumTimeoutMinutesMax = 10080;
 
 export const updateKonGuildConfigBodyScamsHighTimeoutMinutesMax = 10080;
@@ -198,6 +205,7 @@ export const updateKonGuildConfigBodyProgressionTimeoutMinutesMax = 6;
 
 export const UpdateKonGuildConfigBody = zod.object({
   "expectedRevision": zod.number().int().min(1).optional(),
+  "historyRetentionDays": zod.number().int().min(updateKonGuildConfigBodyHistoryRetentionDaysMin).max(updateKonGuildConfigBodyHistoryRetentionDaysMax).optional(),
   "enabled": zod.boolean(),
   "logChannelId": zod.string().nullable(),
   "moderatorRoleIds": zod.array(zod.string()),
@@ -227,6 +235,9 @@ export const UpdateKonGuildConfigBody = zod.object({
 })
 
 
+export const updateKonGuildConfigResponseHistoryRetentionDaysMin = 30;
+export const updateKonGuildConfigResponseHistoryRetentionDaysMax = 3650;
+
 export const updateKonGuildConfigResponseScamsMediumTimeoutMinutesMax = 10080;
 
 export const updateKonGuildConfigResponseScamsHighTimeoutMinutesMax = 10080;
@@ -246,6 +257,7 @@ export const updateKonGuildConfigResponseProgressionTimeoutMinutesMax = 6;
 export const UpdateKonGuildConfigResponse = zod.object({
   "guildId": zod.string(),
   "revision": zod.number().int().min(1),
+  "historyRetentionDays": zod.number().int().min(updateKonGuildConfigResponseHistoryRetentionDaysMin).max(updateKonGuildConfigResponseHistoryRetentionDaysMax),
   "enabled": zod.boolean(),
   "logChannelId": zod.string().nullable(),
   "moderatorRoleIds": zod.array(zod.string()),
@@ -430,5 +442,324 @@ export const GetKonGuildIncidentsResponseItem = zod.object({
   "contentExcerpt": zod.string().nullable()
 })
 export const GetKonGuildIncidentsResponse = zod.array(GetKonGuildIncidentsResponseItem)
+
+
+/**
+ * @summary Search guild moderation and administrative audit events
+ */
+export const searchKonGuildAuditPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const SearchKonGuildAuditParams = zod.object({
+  "guildId": zod.coerce.string().regex(searchKonGuildAuditPathGuildIdRegExp)
+})
+
+export const searchKonGuildAuditBodyActorIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const searchKonGuildAuditBodyTargetIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const searchKonGuildAuditBodyFeatureMax = 64;
+
+export const searchKonGuildAuditBodyActionMax = 64;
+
+export const searchKonGuildAuditBodySearchMax = 100;
+
+export const searchKonGuildAuditBodyLimitMax = 500;
+
+
+
+export const SearchKonGuildAuditBody = zod.object({
+  "actorId": zod.string().regex(searchKonGuildAuditBodyActorIdRegExp).optional(),
+  "targetId": zod.string().regex(searchKonGuildAuditBodyTargetIdRegExp).optional(),
+  "feature": zod.string().max(searchKonGuildAuditBodyFeatureMax).optional(),
+  "action": zod.string().max(searchKonGuildAuditBodyActionMax).optional(),
+  "search": zod.string().max(searchKonGuildAuditBodySearchMax).optional(),
+  "from": zod.coerce.date().optional(),
+  "to": zod.coerce.date().optional(),
+  "limit": zod.number().int().min(1).max(searchKonGuildAuditBodyLimitMax).optional()
+})
+
+export const SearchKonGuildAuditResponseItem = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "actorId": zod.string(),
+  "targetId": zod.string().nullable(),
+  "feature": zod.string(),
+  "action": zod.string(),
+  "result": zod.string(),
+  "summary": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const SearchKonGuildAuditResponse = zod.array(SearchKonGuildAuditResponseItem)
+
+
+/**
+ * @summary Export filtered guild audit records as CSV
+ */
+export const exportKonGuildAuditPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const ExportKonGuildAuditParams = zod.object({
+  "guildId": zod.coerce.string().regex(exportKonGuildAuditPathGuildIdRegExp)
+})
+
+export const exportKonGuildAuditBodyActorIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const exportKonGuildAuditBodyTargetIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const exportKonGuildAuditBodyFeatureMax = 64;
+
+export const exportKonGuildAuditBodyActionMax = 64;
+
+export const exportKonGuildAuditBodySearchMax = 100;
+
+export const exportKonGuildAuditBodyLimitMax = 500;
+
+
+
+export const ExportKonGuildAuditBody = zod.object({
+  "actorId": zod.string().regex(exportKonGuildAuditBodyActorIdRegExp).optional(),
+  "targetId": zod.string().regex(exportKonGuildAuditBodyTargetIdRegExp).optional(),
+  "feature": zod.string().max(exportKonGuildAuditBodyFeatureMax).optional(),
+  "action": zod.string().max(exportKonGuildAuditBodyActionMax).optional(),
+  "search": zod.string().max(exportKonGuildAuditBodySearchMax).optional(),
+  "from": zod.coerce.date().optional(),
+  "to": zod.coerce.date().optional(),
+  "limit": zod.number().int().min(1).max(exportKonGuildAuditBodyLimitMax).optional()
+})
+
+export const ExportKonGuildAuditResponse = zod.unknown()
+
+
+/**
+ * @summary Search moderation incidents for a guild
+ */
+export const searchKonGuildIncidentsPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const SearchKonGuildIncidentsParams = zod.object({
+  "guildId": zod.coerce.string().regex(searchKonGuildIncidentsPathGuildIdRegExp)
+})
+
+export const searchKonGuildIncidentsBodyUserIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const searchKonGuildIncidentsBodyRuleMax = 64;
+
+export const searchKonGuildIncidentsBodySearchMax = 100;
+
+export const searchKonGuildIncidentsBodyLimitMax = 500;
+
+
+
+export const SearchKonGuildIncidentsBody = zod.object({
+  "userId": zod.string().regex(searchKonGuildIncidentsBodyUserIdRegExp).optional(),
+  "rule": zod.string().max(searchKonGuildIncidentsBodyRuleMax).optional(),
+  "severity": zod.enum(['low', 'medium', 'high', 'manual']).optional(),
+  "search": zod.string().max(searchKonGuildIncidentsBodySearchMax).optional(),
+  "from": zod.coerce.date().optional(),
+  "to": zod.coerce.date().optional(),
+  "limit": zod.number().int().min(1).max(searchKonGuildIncidentsBodyLimitMax).optional()
+})
+
+export const SearchKonGuildIncidentsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "userId": zod.string(),
+  "rule": zod.string(),
+  "action": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'manual']),
+  "summary": zod.string(),
+  "messageId": zod.string().nullable(),
+  "channelId": zod.string().nullable(),
+  "moderatorId": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "contentExcerpt": zod.string().nullable()
+})
+export const SearchKonGuildIncidentsResponse = zod.array(SearchKonGuildIncidentsResponseItem)
+
+
+/**
+ * @summary Search submitted reports
+ */
+export const searchKonGuildReportsPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const SearchKonGuildReportsParams = zod.object({
+  "guildId": zod.coerce.string().regex(searchKonGuildReportsPathGuildIdRegExp)
+})
+
+export const searchKonGuildReportsBodySearchMax = 100;
+
+export const searchKonGuildReportsBodyTargetIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const searchKonGuildReportsBodyAssignedToRegExp = new RegExp('^[0-9]{5,25}$');
+export const searchKonGuildReportsBodyLimitMax = 100;
+
+
+
+export const SearchKonGuildReportsBody = zod.object({
+  "status": zod.enum(['open', 'assigned', 'closed']).optional(),
+  "search": zod.string().max(searchKonGuildReportsBodySearchMax).optional(),
+  "targetId": zod.string().regex(searchKonGuildReportsBodyTargetIdRegExp).optional(),
+  "assignedTo": zod.string().regex(searchKonGuildReportsBodyAssignedToRegExp).optional(),
+  "limit": zod.number().int().min(1).max(searchKonGuildReportsBodyLimitMax).optional()
+})
+
+export const SearchKonGuildReportsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "reporterId": zod.string(),
+  "targetId": zod.string().nullable(),
+  "channelId": zod.string().nullable(),
+  "messageId": zod.string().nullable(),
+  "reason": zod.string(),
+  "status": zod.enum(['open', 'assigned', 'closed']),
+  "assignedTo": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "closeSummary": zod.string().nullable()
+})
+export const SearchKonGuildReportsResponse = zod.array(SearchKonGuildReportsResponseItem)
+
+
+/**
+ * @summary Get a report
+ */
+export const getKonGuildReportPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+
+export const GetKonGuildReportParams = zod.object({
+  "guildId": zod.coerce.string().regex(getKonGuildReportPathGuildIdRegExp),
+  "reportId": zod.coerce.number().int().min(1)
+})
+
+export const GetKonGuildReportResponse = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "reporterId": zod.string(),
+  "targetId": zod.string().nullable(),
+  "channelId": zod.string().nullable(),
+  "messageId": zod.string().nullable(),
+  "reason": zod.string(),
+  "status": zod.enum(['open', 'assigned', 'closed']),
+  "assignedTo": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "closeSummary": zod.string().nullable()
+})
+
+
+/**
+ * @summary Assign or close a report
+ */
+export const updateKonGuildReportPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+
+export const UpdateKonGuildReportParams = zod.object({
+  "guildId": zod.coerce.string().regex(updateKonGuildReportPathGuildIdRegExp),
+  "reportId": zod.coerce.number().int().min(1)
+})
+
+export const updateKonGuildReportBodyAssignedToRegExp = new RegExp('^[0-9]{5,25}$');
+export const updateKonGuildReportBodyCloseSummaryMax = 500;
+
+
+
+export const UpdateKonGuildReportBody = zod.object({
+  "status": zod.enum(['open', 'assigned', 'closed']).optional(),
+  "assignedTo": zod.string().regex(updateKonGuildReportBodyAssignedToRegExp).nullish(),
+  "closeSummary": zod.string().max(updateKonGuildReportBodyCloseSummaryMax).optional()
+})
+
+export const UpdateKonGuildReportResponse = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "reporterId": zod.string(),
+  "targetId": zod.string().nullable(),
+  "channelId": zod.string().nullable(),
+  "messageId": zod.string().nullable(),
+  "reason": zod.string(),
+  "status": zod.enum(['open', 'assigned', 'closed']),
+  "assignedTo": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "closeSummary": zod.string().nullable()
+})
+
+
+/**
+ * @summary List a member's internal notes
+ */
+export const getKonMemberNotesPathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const getKonMemberNotesPathUserIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const GetKonMemberNotesParams = zod.object({
+  "guildId": zod.coerce.string().regex(getKonMemberNotesPathGuildIdRegExp),
+  "userId": zod.coerce.string().regex(getKonMemberNotesPathUserIdRegExp)
+})
+
+export const GetKonMemberNotesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "memberId": zod.string(),
+  "authorId": zod.string(),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const GetKonMemberNotesResponse = zod.array(GetKonMemberNotesResponseItem)
+
+
+/**
+ * @summary Add an internal note to a member
+ */
+export const createKonMemberNotePathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+export const createKonMemberNotePathUserIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+export const CreateKonMemberNoteParams = zod.object({
+  "guildId": zod.coerce.string().regex(createKonMemberNotePathGuildIdRegExp),
+  "userId": zod.coerce.string().regex(createKonMemberNotePathUserIdRegExp)
+})
+
+export const createKonMemberNoteBodyNoteMax = 1000;
+
+
+
+export const CreateKonMemberNoteBody = zod.object({
+  "note": zod.string().min(1).max(createKonMemberNoteBodyNoteMax)
+})
+
+export const CreateKonMemberNoteResponse = zod.object({
+  "id": zod.number().int(),
+  "guildId": zod.string(),
+  "memberId": zod.string(),
+  "authorId": zod.string(),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Remove an internal note
+ */
+export const deleteKonMemberNotePathGuildIdRegExp = new RegExp('^[0-9]{5,25}$');
+
+
+
+export const DeleteKonMemberNoteParams = zod.object({
+  "guildId": zod.coerce.string().regex(deleteKonMemberNotePathGuildIdRegExp),
+  "noteId": zod.coerce.number().int().min(1)
+})
+
+export const deleteKonMemberNoteBodyReasonMax = 500;
+
+
+
+export const DeleteKonMemberNoteBody = zod.object({
+  "reason": zod.string().min(1).max(deleteKonMemberNoteBodyReasonMax)
+})
+
+export const DeleteKonMemberNoteResponse = zod.void()
 
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, gt, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, gt, ilike, isNull, lte, or, sql } from "drizzle-orm";
 import {
   db,
   konAuditEventsTable,
@@ -161,6 +161,39 @@ export async function listKonAuditEvents(
     .where(eq(konAuditEventsTable.guildId, guildId))
     .orderBy(desc(konAuditEventsTable.createdAt))
     .limit(Math.min(Math.max(limit, 1), 500));
+}
+
+export async function searchKonAuditEvents(
+  guildId: string,
+  filters: {
+    actorId?: string;
+    targetId?: string;
+    feature?: string;
+    action?: string;
+    search?: string;
+    from?: Date;
+    to?: Date;
+    limit?: number;
+  } = {},
+): Promise<(typeof konAuditEventsTable.$inferSelect)[]> {
+  const conditions = [eq(konAuditEventsTable.guildId, guildId)];
+  if (filters.actorId) conditions.push(eq(konAuditEventsTable.actorId, filters.actorId));
+  if (filters.targetId) conditions.push(eq(konAuditEventsTable.targetId, filters.targetId));
+  if (filters.feature) conditions.push(eq(konAuditEventsTable.feature, filters.feature));
+  if (filters.action) conditions.push(eq(konAuditEventsTable.action, filters.action));
+  if (filters.search?.trim()) {
+    conditions.push(
+      ilike(konAuditEventsTable.summary, `%${filters.search.trim().slice(0, 100)}%`),
+    );
+  }
+  if (filters.from) conditions.push(gte(konAuditEventsTable.createdAt, filters.from));
+  if (filters.to) conditions.push(lte(konAuditEventsTable.createdAt, filters.to));
+  return db
+    .select()
+    .from(konAuditEventsTable)
+    .where(and(...conditions))
+    .orderBy(desc(konAuditEventsTable.createdAt))
+    .limit(Math.min(Math.max(filters.limit ?? 100, 1), 500));
 }
 
 export async function saveKonBotServiceStatus(status: {

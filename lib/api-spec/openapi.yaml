@@ -210,6 +210,200 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/KonIncident"
+  /kon/guilds/{guildId}/audit/search:
+    post:
+      operationId: searchKonGuildAudit
+      tags: [kon]
+      summary: Search guild moderation and administrative audit events
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonAuditFiltersInput"
+      responses:
+        "200":
+          description: Matching audit records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KonAuditEvent"
+  /kon/guilds/{guildId}/audit/export:
+    post:
+      operationId: exportKonGuildAudit
+      tags: [kon]
+      summary: Export filtered guild audit records as CSV
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonAuditFiltersInput"
+      responses:
+        "200":
+          description: CSV export of matching audit records
+          content:
+            text/csv:
+              schema:
+                type: string
+  /kon/guilds/{guildId}/incidents/search:
+    post:
+      operationId: searchKonGuildIncidents
+      tags: [kon]
+      summary: Search moderation incidents for a guild
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonIncidentFiltersInput"
+      responses:
+        "200":
+          description: Matching moderation incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KonIncident"
+  /kon/guilds/{guildId}/reports/search:
+    post:
+      operationId: searchKonGuildReports
+      tags: [kon]
+      summary: Search submitted reports
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonReportFiltersInput"
+      responses:
+        "200":
+          description: Matching reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KonReport"
+  /kon/guilds/{guildId}/reports/{reportId}:
+    get:
+      operationId: getKonGuildReport
+      tags: [kon]
+      summary: Get a report
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Report details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonReport"
+        "404":
+          description: Report not found
+    patch:
+      operationId: updateKonGuildReport
+      tags: [kon]
+      summary: Assign or close a report
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonReportUpdateInput"
+      responses:
+        "200":
+          description: Updated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonReport"
+        "404":
+          description: Report not found
+  /kon/guilds/{guildId}/members/{userId}/notes:
+    get:
+      operationId: getKonMemberNotes
+      tags: [kon]
+      summary: List a member's internal notes
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9]{5,25}$" }
+      responses:
+        "200":
+          description: Active internal notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KonMemberNote"
+    post:
+      operationId: createKonMemberNote
+      tags: [kon]
+      summary: Add an internal note to a member
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9]{5,25}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonMemberNoteInput"
+      responses:
+        "201":
+          description: Created internal note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KonMemberNote"
+  /kon/guilds/{guildId}/notes/{noteId}:
+    delete:
+      operationId: deleteKonMemberNote
+      tags: [kon]
+      summary: Remove an internal note
+      parameters:
+        - $ref: "#/components/parameters/GuildId"
+        - name: noteId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KonMemberNoteRemovalInput"
+      responses:
+        "204":
+          description: Note removed; audit history retained
 components:
   parameters:
     GuildId:
@@ -336,6 +530,180 @@ components:
         contentExcerpt:
           type: ["string", "null"]
       required: [id, guildId, userId, rule, action, severity, summary, messageId, channelId, moderatorId, createdAt, expiresAt, contentExcerpt]
+    KonAuditEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        guildId:
+          type: string
+        actorId:
+          type: string
+        targetId:
+          type: ["string", "null"]
+        feature:
+          type: string
+        action:
+          type: string
+        result:
+          type: string
+        summary:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, guildId, actorId, targetId, feature, action, result, summary, createdAt]
+    KonAuditFiltersInput:
+      type: object
+      properties:
+        actorId:
+          type: string
+          pattern: "^[0-9]{5,25}$"
+        targetId:
+          type: string
+          pattern: "^[0-9]{5,25}$"
+        feature:
+          type: string
+          maxLength: 64
+        action:
+          type: string
+          maxLength: 64
+        search:
+          type: string
+          maxLength: 100
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+    KonIncidentFiltersInput:
+      type: object
+      properties:
+        userId:
+          type: string
+          pattern: "^[0-9]{5,25}$"
+        rule:
+          type: string
+          maxLength: 64
+        severity:
+          type: string
+          enum: [low, medium, high, manual]
+        search:
+          type: string
+          maxLength: 100
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+    KonReport:
+      type: object
+      properties:
+        id:
+          type: integer
+        guildId:
+          type: string
+        reporterId:
+          type: string
+        targetId:
+          type: ["string", "null"]
+        channelId:
+          type: ["string", "null"]
+        messageId:
+          type: ["string", "null"]
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [open, assigned, closed]
+        assignedTo:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: ["string", "null"]
+          format: date-time
+        closeSummary:
+          type: ["string", "null"]
+      required: [id, guildId, reporterId, targetId, channelId, messageId, reason, status, assignedTo, createdAt, updatedAt, closedAt, closeSummary]
+    KonReportFiltersInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [open, assigned, closed]
+        search:
+          type: string
+          maxLength: 100
+        targetId:
+          type: string
+          pattern: "^[0-9]{5,25}$"
+        assignedTo:
+          type: string
+          pattern: "^[0-9]{5,25}$"
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+    KonReportUpdateInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [open, assigned, closed]
+        assignedTo:
+          type: ["string", "null"]
+          pattern: "^[0-9]{5,25}$"
+        closeSummary:
+          type: string
+          maxLength: 500
+    KonMemberNote:
+      type: object
+      properties:
+        id:
+          type: integer
+        guildId:
+          type: string
+        memberId:
+          type: string
+        authorId:
+          type: string
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, guildId, memberId, authorId, note, createdAt]
+    KonMemberNoteInput:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required: [note]
+    KonMemberNoteRemovalInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required: [reason]
     KonOverview:
       type: object
       properties:
@@ -426,6 +794,10 @@ components:
         revision:
           type: integer
           minimum: 1
+        historyRetentionDays:
+          type: integer
+          minimum: 30
+          maximum: 3650
         enabled:
           type: boolean
         logChannelId:
@@ -458,13 +830,17 @@ components:
           maximum: 50
         progression:
           $ref: "#/components/schemas/KonProgression"
-      required: [guildId, revision, enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
+      required: [guildId, revision, historyRetentionDays, enabled, logChannelId, moderatorRoleIds, exemptChannelIds, includeRelevantContentInLogs, links, scams, blockedWords, wordFilterEnabled, emojiLimitEnabled, maxEmojis, progression]
     KonSecurityConfigInput:
       type: object
       properties:
         expectedRevision:
           type: integer
           minimum: 1
+        historyRetentionDays:
+          type: integer
+          minimum: 30
+          maximum: 3650
         enabled:
           type: boolean
         logChannelId:
